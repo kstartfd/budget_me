@@ -5,7 +5,7 @@ Statuses: `NOT_STARTED` · `IN_PROGRESS` · `BLOCKED` · `IMPLEMENTED` · `VERIF
 `VERIFIED` requires a row in section 3 (date, commit, command, result) — see
 `TESTING_STRATEGY.md` section 7. Plan and acceptance criteria: `IMPLEMENTATION_PLAN.md`.
 
-Last updated: **2026-12-04** · baseline commit `094e29d` + P3-17/P1 changes · next: **review and extend lexical content, decide client gating and complete the vocabulary workflow**
+Last updated: **2026-12-04** · production application commit `36129d1` · next: **review and extend lexical content, decide client gating and complete the vocabulary workflow**
 
 ## 1. Phase overview
 
@@ -282,6 +282,7 @@ Every `VERIFIED` status points here. Add rows; never edit old ones.
 | V-020 | 2026-12-03 | `094e29d` + P3-17/P1 working tree | Internal sanitized vocabulary DTO and grammar regression | Docker `golang:1.25` with disposable PostgreSQL 16 app/account databases: `go run ./cmd/migrate up`; `go test -count=1 -run 'TestVocabularyDTO\|TestVocabularyAttempt\|TestQuickScreeningBlankAnswerRemainsSkip\|TestAssessmentCapabilitiesAreScopedAndAccurate' ./internal/learningpath ./internal/learningpath/commands`; with Tesseract and a fresh DB pair, `go vet ./...`, `go test -count=1 ./...` and `go test -count=1 -run 'TestReadsARealPicture\|TestScanReadsARealPictureWhenTesseractIsInstalled' -v ./internal/ocr ./internal/learning`; with a separate fresh pair, `go test -race -count=1 ./internal/learningkb ./internal/learningpath/... ./migrations`; `git diff --check` | Passed. Tests cover saved pause/resume and terminal partial, skip/issued counters, sufficient and insufficient synthetic results, masking candidate/conflicting/inconsistent/invalid ranges at all levels, nested private-field leakage, opaque question IDs, corrupted issued content, grammar blank-answer retry and unchanged capability. A repeated targeted run temporarily failed because the disposable PostgreSQL container had stopped; it passed after restarting that container. Full, OCR and race gates passed on fresh pairs. No new migration, 0037 Down, public route or UI; P3-17 remains **IN_PROGRESS**. |
 | V-021 | 2026-12-03 | `094e29d` + working tree | P0-11 assessment compatibility and grammar UI regression | In `apps/learning/frontend`: `pnpm lint`; `pnpm typecheck`; Node 22.15.0 with `next dev --webpack` on port 3311; `E2E_FRONTEND_PORT=3311 E2E_BACKEND_URL=http://127.0.0.1:9 E2E_CHROMIUM_PATH='/Applications/Brave Browser.app/Contents/MacOS/Brave Browser' E2E_SCREENSHOT_DIR=/private/tmp /private/tmp/node-v22.15.0-darwin-arm64/bin/node node_modules/@playwright/test/cli.js test e2e/learning.assessment-compat.anon.spec.ts --project=chromium-anon --reporter=line`; the same Playwright command without `E2E_SCREENSHOT_DIR` and with `e2e/learning.overview.anon.spec.ts`. DESIGNER's preview checks and app comparison are in [design QA](../../apps/learning/frontend/design-qa.md#assessment-compatibility-fallback--2026-12-03). | Passed: lint and typecheck; **36 assessment contract/UI tests and 8 existing Overview tests** on intercepted synthetic API data. Desktop 1440 × 900 and Telegram-width 390 × 844 include unknown values, malformed data, historical grammar, pause/partial, blank/skip, retry, keyboard focus and localized mobile fallback. Actual Telegram and screen-reader sessions and a live backend journey were not run. The app-bundled Node could not load a macOS native module because of code signing; standalone Node 22 with Webpack was used. No database or public vocabulary capability changed. P0-11 and P3-17 remain **IN_PROGRESS**. |
 | V-022 | 2026-12-04 | `094e29d` + P3-17/P1 changes before push | Production pre-push CI gates | In a `golang:1.25` container with Tesseract and fresh isolated PostgreSQL 16 app/account databases: `go run ./cmd/migrate up`, `go vet ./...`, `go test -count=1 ./...` in `apps/learning/backend`; `go vet ./...`, `go test -count=1 ./...` in `libs/account` with a separate fresh DB pair. In `apps/learning/frontend`: `pnpm lint`, `pnpm typecheck`, `PATH=/private/tmp/node-v22.15.0-darwin-arm64/bin:$PATH NODE_OPTIONS=--max-old-space-size=768 NEXT_TELEMETRY_DISABLED=1 /private/tmp/node-v22.15.0-darwin-arm64/bin/node node_modules/next/dist/bin/next build --webpack`; `git diff --check`. | Passed. Forward migrations reached 0040; backend, migration/old-writer tests, account tests, frontend lint, types and production build passed. No 0037 Down was run. GitHub API confirmed the previous `094e29d` CI and Learning deploy succeeded; no subsequent Actions rollback was found. P3-17 vocabulary remains internal and unavailable; this local gate does not assert that the new revision has deployed. |
+| V-023 | 2026-12-04 | `36129d1` | Production deployment smoke | [GitHub Actions run 47206074588](https://github.com/kstartfd/budget_me/actions/runs/47206074588); `curl https://learning.budgetme.xyz/healthz`; `curl https://learning.budgetme.xyz/learning/assessment`; unauthenticated `curl 'https://learning.budgetme.xyz/api/v1/learning/path/assessments/capabilities?language=en'`. | CI account/backend/frontend, image build and Learning deploy all succeeded; Budget deploy skipped. Health returned `200` with `status:ok`, the Assessments page `200`, and unauthenticated capabilities `401`. No signed-in production assessment was tested. The deployment succeeded with migration 0040 included; vocabulary is not advertised and P3-17 remains **IN_PROGRESS**. |
 
 For V-015, `go` was `/snap/go/current/bin/go` and `pnpm` was
 `/home/bist/.local/share/pnpm/bin/pnpm`; database and session values pointed only to
@@ -300,8 +301,9 @@ V-004 is a historical report of a legacy-only scratch test, not evidence that
 evidence. V-016 removes that rollback from the old test and does not execute it.
 [CI and deployment for `094e29d`](https://github.com/kstartfd/budget_me/actions/runs/46157476141)
 succeeded; the Learning deploy job was independently confirmed through the GitHub
-API on 2026-12-04. No new production smoke was performed. The earlier rows' “no
-production deploy” statements describe their historical local runs, not the later deploy.
+API on 2026-12-04. The later `36129d1` deployment and unauthenticated smoke are
+recorded in V-023. The earlier rows' “no production deploy” statements describe
+their historical local runs, not the later deployments.
 
 ## 4. Open issues and known limitations (running list)
 
@@ -313,6 +315,13 @@ production deploy” statements describe their historical local runs, not the la
 | R-07 | Closed frontend enums block new values in domains beyond the assessment slice; deployed older assessment clients still require server-side rollout protection | 2026-11-25 |
 
 ## 5. Session log (newest first)
+
+### 2026-12-04 — production deployment smoke
+
+- Committed the P3-17/P1 and assessment compatibility work as `36129d1`; the
+  Learning CI, image build and blue-green deployment succeeded (V-023).
+- The public health-check and Assessments page were reachable; authenticated
+  learner behavior remains for the owner to check. Vocabulary remains unavailable.
 
 ### 2026-12-04 — pre-push production gate
 
