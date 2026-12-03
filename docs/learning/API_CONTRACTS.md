@@ -92,7 +92,7 @@ New business errors take a new code in the matching range; **codes are never reu
 
 1. **Additive only within a release.** New fields on responses, new optional request fields, new endpoints. Never remove, rename, retype or change the meaning of a field, status code or error code that a shipped client reads.
 2. **Two-release contraction.** To remove something: release N stops using it and documents it as deprecated here; release N+1 (after the frontend no longer reads it, verified by search) removes it. Production runs two app versions during a blue-green deploy, so N and N+1 are never the same deploy.
-3. **Unknown fields are ignored** by our clients (no zod schema uses `.strict()`, verified); keep it that way. **But enums are closed:** the frontend parses statuses and kinds with `z.enum([...])` (`features/path/schemas.ts`: test `status` `in_progress|done`, topic `status` `not_started|in_progress|completed`, path `status`, job `status`, exercise `kind`, lesson `status`). **A new enum value emitted by the backend makes that response fail to parse and breaks the screen.** Therefore any new value (planned: test status `incomplete`, topic status `blocked|skipped`, new exercise kinds, new path `source`) needs a two-step ship: release N changes the frontend schema to tolerate it (`z.enum([...]).catch(...)` or a string with a known-values helper) — release N+1 lets the backend emit it. Add this to the phase's migration plan every time.
+3. **Unknown fields are ignored** by our clients (no zod schema uses `.strict()`); keep it that way. The frontend in this revision recognizes unknown, non-empty assessment/test kinds, lifecycle statuses and question formats as unsupported and offers a read-only retry and a way back. It still rejects missing required fields, wrong types and empty values. It cannot run an unfamiliar assessment or a vocabulary/multi-section Quick. Previously deployed clients still have closed assessment enums, and other current frontend enums remain closed (including topic, path, job and exercise states/kinds and assessment result sufficiency/outcome values). A new value in one of those fields can break that screen (R-07). Do not use a broad `z.enum(...).catch(...)` that also accepts missing fields or wrong types. Ship and verify safe client behavior for each domain first, then use an explicit server-side capability or client-version gate so older clients are not sent values they cannot handle. A frontend deployment alone does not update clients already open or cached; plan adoption, expiry and rollback. Add the rollout to each phase's migration plan.
 4. **Extension/capture API is frozen**: `/learning/captures`, `/learning/entries`, `/learning/topics` (S/E routes) keep their shapes — real tokens live in users' browsers. Any change goes through D-018.
 5. **Session-only by default**: every new endpoint is `S` unless this file says otherwise.
 6. **No version prefix.** `/api/v1` stays. A genuinely breaking redesign would need `/api/v2` and its own decision record.
@@ -172,6 +172,480 @@ canonical API reference before code is shipped. Authorization remains session-on
 and user/profile-scoped; a foreign assessment ID returns 404. The capability response
 must explicitly list mode/skill availability per language so onboarding does not
 enable a backend-incomplete option. See [ASSESSMENT_MODES.md](ASSESSMENT_MODES.md).
+
+### Proposed vocabulary assessment public contract (P3-17)
+
+**PROPOSED public contract, not released.** This section records the backend/design
+contract discussed with DESIGNER against the [assessment handoff](frontend/NAVIGATION_HANDOFF.md#assessment-design-handoff-for-p3-17).
+The internal `VocabularyAttemptStore` is only a disposable-database experiment. A
+[sanitized DTO mapper](../../apps/learning/backend/internal/learningpath/vocabulary_dto.go)
+implements the single-section projection and is tested internally, but neither it nor
+the store is registered on an HTTP route. Internal store structures are not public
+responses; in particular, raw result JSON is withheld. The examples below are
+synthetic illustrations, not learner results or evidence that the draft bank can
+produce a calibrated range.
+
+The proposal extends `/api/v1/learning/path/tests` for a **single vocabulary skill**.
+It does not add vocabulary to Quick or enable Full Assessment. Candidate operations
+are `POST /tests` with `purpose: "skill_assessment"` and `skill: "vocabulary"`,
+`GET /tests/:id`, `POST /tests/:id/answers`,
+`POST /tests/:id/assessment/:action`, and `GET /tests/:id/results`.
+Exact enablement, creation/repeat and history behavior need the decisions below.
+These routes do not currently implement vocabulary. Until the full feature is
+released, capabilities must continue to advertise only the implemented grammar Quick.
+
+#### Lifecycle and actions
+
+The legacy top-level `status` remains `in_progress | done`; clients use
+`assessment.status` and the vocabulary section status for the detailed state. For
+new vocabulary attempts, propose a server-computed `assessment.availableActions`
+array. It is an allow-list for the current snapshot, not an instruction to perform
+an action automatically. `view_progress` means `GET /tests/:id`, `view_result` means
+`GET /tests/:id/results`, `answer` and `skip` mean submitting an answer, and
+`pause`, `resume`, `complete` and `cancel` name existing assessment-action routes.
+The actual list is authoritative; clients ignore unknown action names and must not
+infer an action merely from a status or a missing optional field.
+
+| `assessment.status` | Proposed actions and presentation for vocabulary |
+| --- | --- |
+| `created` | `view_progress`; preparing an attempt is not a result. Public retry or cancellation while preparing remains to be decided. |
+| `in_progress` | `view_progress`, `pause`, and, only when a current question is present, `answer` and `skip`. Confirm a saved answer only after server success. An absent question alone does not mean the attempt ended. |
+| `paused` | `view_progress`, `resume`. No question or result is returned for the paused section. Resume returns the first unanswered question; an unsubmitted client draft was not saved. Viewing progress never completes the attempt. |
+| `evaluating` | `view_progress`; show processing rather than a question or result. Automatic retry and other actions are not specified here. |
+| `completed` | `view_result`; the result is terminal for this attempt. It is a screening result, not mastery or certification. |
+| `partial` | `view_result`; this is **terminal**, even when data are insufficient. Show the stop reason and sufficiency; never offer `resume` for this attempt. |
+| `failed` / `cancelled` | Terminal: `view_progress` and `view_result` only if a result exists. No resume. Recovery/repeat behavior needs a product decision. |
+
+`complete` as an early, terminal finish and `cancel` are supported by the existing
+grammar API, but whether either is offered for vocabulary, and from which states, is
+an open product decision. If approved, the server includes it in `availableActions`;
+the UI must explain the terminal effect before submission. A new attempt, if later
+allowed, gets a new ID and never changes the terminal result of the previous one.
+`GET .../results` while a result is not ready remains `409`; a foreign ID returns
+`404`, and authenticated responses must not be cached. An identical accepted answer
+retry returns current progress without another answer/evidence row; a changed retry,
+stale version or answer to an inactive question returns `409`.
+
+#### Progress, current question and privacy
+
+`assessment.answered` counts all accepted responses **including skips**;
+`assessment.skipped` is the subset explicitly skipped. `assessment.issued` counts
+questions stored for this attempt, including questions prepared ahead in a batch,
+so it must not be labelled as the number actually seen. `maxQuestions` is the policy
+workload cap, not a promised total or the denominator of a percentage. `batch`
+identifies the active batch. The same counts on `assessment.sections[]` are scoped to
+that section; global counts cover the entire attempt. All are server-owned and update
+only after a successful transaction. For this single-section slice they obey
+`0 <= skipped <= answered <= issued <= maxQuestions`. `currentBand`, if included,
+is the selection band's internal progress, not the learner's assessed level. The
+first proposed slice has one section; a future multi-section mode must define
+aggregation rather than assume the counts match.
+
+For compatibility, the current vocabulary question is the first element of the
+existing `questions[]` array when `in_progress` and an unanswered question is ready.
+For the first vocabulary slice return **at most one**; `[]` is valid for pause,
+processing and terminal states. The attempt ID is the top-level `id`; the section ID
+is `assessment.sections[].id`. The question has opaque `key` and opaque `version`,
+`skill: "vocabulary"`, `type: "multiple_choice" | "open_gap_fill"`, `text`, `prompt`
+and `options` in their saved order (`[]` for free input). Version must not be a
+guessable hash of the hidden answer. Submit `key`, `version`, and either a nonempty
+`answer` or explicit `skip: true`; the server validates ownership, current question
+and version before writing. A retry of a skip remains a skip; different content is a
+conflict. This explicit-skip rule is **only proposed for vocabulary**: grammar Quick's
+existing blank-answer behavior stays unchanged.
+
+For example, after resume the `questions` fragment might be:
+
+```json
+[{"key":"40000000-0000-4000-8000-000000000001","version":"50000000-0000-4000-8000-000000000001","skill":"vocabulary","type":"multiple_choice","text":"","prompt":"Выберите английское слово для «сестра».","options":["brother","mother","sister","father"]}]
+```
+
+Never send answer keys, accepted alternatives, option correctness, per-answer outcome,
+per-answer score or any equivalent derived signal while the attempt is active or
+paused. In particular, do **not** copy grammar's `knowledgeItemKey` into an active
+vocabulary question: draft keys such as `lexeme-family-mother` contain the answer.
+Do not expose a bank snapshot, source lexeme, answer-derived question version or
+any other field that reveals the target. Lexical UUIDs and mappings stay server-side.
+Per-item feedback after a terminal result is not approved; a future public vocabulary
+DTO must withhold it until a separate product decision. The proposed vocabulary
+result therefore omits `evidenceIds`, `knowledgeOutcomes`, `demonstratedStrengths`,
+`knowledgeGaps`, `recommendedKnowledgeChecks` and `recommendedLearningObjectives`,
+including item-level fields in section results. This is unavailable feedback, not
+an assertion that the learner has no gaps. The new vocabulary client needs a schema
+that accepts this shape; current grammar fields and historical grammar results are
+unchanged. Aggregate `usableEvidence` and the skill-level result remain available.
+
+#### Sufficiency, ranges, coverage and stop reasons
+
+Before a terminal result exists, omit `assessment.result` and section `result`; a
+paused attempt has no result merely because progress can be viewed. For a terminal
+result, retain the established `evidenceSufficiency` strings:
+
+| Value | Meaning for the proposed vocabulary slice |
+| --- | --- |
+| `insufficient` | No usable independent evidence under the present internal policy. Skips and unusable observations do not count; no vocabulary estimate is produced. |
+| `preliminary` | Some usable evidence exists, but the reviewed policy does not support a screening conclusion. It is not a low score or a level. |
+| `sufficient_for_screening` | The approved, versioned policy's coverage and stopping conditions support a preliminary screening conclusion. It is not a certificate or mastery. |
+
+For the new vocabulary result, `difficultyRange` is **required and nullable** at
+the result and vocabulary-section result levels. Return `null` for `insufficient`,
+`preliminary`, conflicting evidence, or whenever a reviewed policy cannot support a
+range. A non-null `{lower, upper, boundary}` may be displayed only for
+`sufficient_for_screening`, with a validated supported range and no conflicting
+evidence. The server decides it; the client must not calculate a range, infer one from
+`currentBand`, or substitute the legacy `levelReached` planning label. A sufficient
+result is not a promise that every future policy can produce a range. The current
+internal heuristic is uncalibrated and can retain an interim candidate range before
+its evidence is sufficient, so the future vocabulary serializer must enforce this
+public rule; do not silently change existing grammar Quick results.
+
+`result.unassessedSkills` lists skill codes for which **this attempt** produced no
+usable independent evidence; it does not erase any earlier profile data. Skills
+outside this single-skill assessment belong there; if the learner only skips,
+`vocabulary` belongs there too. A vocabulary section with some
+usable evidence may be `preliminary` without being unassessed. Missing skills are
+unknown, not zero scores or gaps. Never derive another skill's level from vocabulary.
+In a future multi-section assessment, use each section's own sufficiency and result;
+no cross-skill aggregate range is implied by this proposal.
+
+`stopReason` is absent during active/paused progress, and recorded on a new terminal
+section and result. Existing reason codes include `difficulty_boundary`,
+`item_bank_exhausted`, `max_questions`, `learner_stopped`,
+`question_generation_unavailable` and `cancelled`; they describe why execution ended,
+not whether the learner passed. The internal vocabulary mapper emits `unknown` for
+unrecognized codes instead of copying an untrusted string. Unknown reasons get a
+generic explanation rather than being treated as success. Historical grammar attempts can lack a recorded reason or
+section result: keep it unknown and do not reconstruct it. Localized UI copy must
+distinguish a learner's stop from an exhausted bank and an unavailable service.
+
+#### Illustrative complete responses
+
+The examples below show the proposed complete `GET /tests/:id` (or action response)
+payload, including the usual success envelope and legacy fields. `GET /tests/:id/results`
+would return the same `assessment.result` object directly under `data`. All IDs, counts,
+responses and timestamps are synthetic. Vocabulary DTOs would omit the per-item fields
+listed above; grammar's existing result schema and historical responses are unchanged.
+The proposed vocabulary `levelReached` is an empty compatibility placeholder and
+`correct: 0` is constant, not an actual answer score.
+
+Paused; there is no result and the question is retrieved after `resume`:
+
+```json
+{
+  "code": 0,
+  "message": "success",
+  "data": {
+    "id": "10000000-0000-4000-8000-000000000001",
+    "kind": "placement",
+    "language": "en",
+    "translationLanguage": "ru",
+    "level": "A1",
+    "startLevel": "A1",
+    "levelReached": "",
+    "passed": false,
+    "status": "in_progress",
+    "questions": [],
+    "asked": 2,
+    "correct": 0,
+    "needed": 6,
+    "createdAt": "2026-01-01T10:00:00Z",
+    "completedAt": null,
+    "assessment": {
+      "type": "skill_assessment",
+      "status": "paused",
+      "learnerProfileId": "30000000-0000-4000-8000-000000000001",
+      "batch": 1,
+      "answered": 2,
+      "skipped": 1,
+      "issued": 6,
+      "maxQuestions": 30,
+      "availableActions": [
+        "view_progress",
+        "resume"
+      ],
+      "sections": [
+        {
+          "id": "20000000-0000-4000-8000-000000000001",
+          "skill": "vocabulary",
+          "position": 0,
+          "status": "paused",
+          "currentBand": "A1",
+          "batch": 1,
+          "answered": 2,
+          "skipped": 1,
+          "issued": 6,
+          "maxQuestions": 30
+        }
+      ]
+    }
+  }
+}
+```
+
+Terminal partial after all issued questions were skipped and the bank ran out:
+
+```json
+{
+  "code": 0,
+  "message": "success",
+  "data": {
+    "id": "10000000-0000-4000-8000-000000000002",
+    "kind": "placement",
+    "language": "en",
+    "translationLanguage": "ru",
+    "level": "A1",
+    "startLevel": "A1",
+    "levelReached": "",
+    "passed": false,
+    "status": "done",
+    "questions": [],
+    "asked": 12,
+    "correct": 0,
+    "needed": 6,
+    "createdAt": "2026-01-01T10:00:00Z",
+    "completedAt": "2026-01-01T10:05:00Z",
+    "assessment": {
+      "type": "skill_assessment",
+      "status": "partial",
+      "learnerProfileId": "30000000-0000-4000-8000-000000000001",
+      "batch": 2,
+      "answered": 12,
+      "skipped": 12,
+      "issued": 12,
+      "maxQuestions": 30,
+      "availableActions": [
+        "view_result"
+      ],
+      "sections": [
+        {
+          "id": "20000000-0000-4000-8000-000000000002",
+          "skill": "vocabulary",
+          "position": 0,
+          "status": "partial",
+          "currentBand": "A1",
+          "batch": 2,
+          "answered": 12,
+          "skipped": 12,
+          "issued": 12,
+          "maxQuestions": 30,
+          "stopReason": "item_bank_exhausted",
+          "result": {
+            "skill": "vocabulary",
+            "status": "partial",
+            "stopReason": "item_bank_exhausted",
+            "evidenceSufficiency": "insufficient",
+            "difficultyRange": null,
+            "usableEvidence": 0,
+            "answered": 12,
+            "skipped": 12,
+            "issued": 12
+          }
+        }
+      ],
+      "stopReason": "item_bank_exhausted",
+      "result": {
+        "assessmentId": "10000000-0000-4000-8000-000000000002",
+        "learnerProfileId": "30000000-0000-4000-8000-000000000001",
+        "assessmentType": "skill_assessment",
+        "blueprintVersion": "vocabulary-example-v1",
+        "stopReason": "item_bank_exhausted",
+        "difficultyRange": null,
+        "evidenceSufficiency": "insufficient",
+        "conflictingEvidence": false,
+        "skillEstimates": [],
+        "sections": [
+          {
+            "skill": "vocabulary",
+            "status": "partial",
+            "stopReason": "item_bank_exhausted",
+            "evidenceSufficiency": "insufficient",
+            "difficultyRange": null,
+            "usableEvidence": 0,
+            "answered": 12,
+            "skipped": 12,
+            "issued": 12
+          }
+        ],
+        "unassessedSkills": [
+          "vocabulary",
+          "grammar",
+          "reading",
+          "writing",
+          "listening",
+          "speaking",
+          "pronunciation"
+        ],
+        "answered": 12,
+        "skipped": 12,
+        "issued": 12
+      }
+    }
+  }
+}
+```
+
+Hypothetical terminal result with enough reviewed evidence and a supported range. The current 12-item A1 draft cannot establish this A1–A2 boundary:
+
+```json
+{
+  "code": 0,
+  "message": "success",
+  "data": {
+    "id": "10000000-0000-4000-8000-000000000003",
+    "kind": "placement",
+    "language": "en",
+    "translationLanguage": "ru",
+    "level": "A2",
+    "startLevel": "A1",
+    "levelReached": "",
+    "passed": false,
+    "status": "done",
+    "questions": [],
+    "asked": 12,
+    "correct": 0,
+    "needed": 6,
+    "createdAt": "2026-01-01T10:00:00Z",
+    "completedAt": "2026-01-01T10:05:00Z",
+    "assessment": {
+      "type": "skill_assessment",
+      "status": "completed",
+      "learnerProfileId": "30000000-0000-4000-8000-000000000001",
+      "batch": 2,
+      "answered": 12,
+      "skipped": 0,
+      "issued": 12,
+      "maxQuestions": 30,
+      "availableActions": [
+        "view_result"
+      ],
+      "sections": [
+        {
+          "id": "20000000-0000-4000-8000-000000000003",
+          "skill": "vocabulary",
+          "position": 0,
+          "status": "completed",
+          "currentBand": "A2",
+          "batch": 2,
+          "answered": 12,
+          "skipped": 0,
+          "issued": 12,
+          "maxQuestions": 30,
+          "stopReason": "difficulty_boundary",
+          "result": {
+            "skill": "vocabulary",
+            "status": "completed",
+            "stopReason": "difficulty_boundary",
+            "evidenceSufficiency": "sufficient_for_screening",
+            "difficultyRange": {
+              "lower": "A1",
+              "upper": "A2",
+              "boundary": "bracketed"
+            },
+            "usableEvidence": 12,
+            "answered": 12,
+            "skipped": 0,
+            "issued": 12
+          }
+        }
+      ],
+      "stopReason": "difficulty_boundary",
+      "result": {
+        "assessmentId": "10000000-0000-4000-8000-000000000003",
+        "learnerProfileId": "30000000-0000-4000-8000-000000000001",
+        "assessmentType": "skill_assessment",
+        "blueprintVersion": "vocabulary-example-v1",
+        "stopReason": "difficulty_boundary",
+        "difficultyRange": {
+          "lower": "A1",
+          "upper": "A2",
+          "boundary": "bracketed"
+        },
+        "evidenceSufficiency": "sufficient_for_screening",
+        "conflictingEvidence": false,
+        "skillEstimates": [
+          {
+            "skill": "vocabulary",
+            "difficultyRange": {
+              "lower": "A1",
+              "upper": "A2",
+              "boundary": "bracketed"
+            },
+            "usableEvidence": 12
+          }
+        ],
+        "sections": [
+          {
+            "skill": "vocabulary",
+            "status": "completed",
+            "stopReason": "difficulty_boundary",
+            "evidenceSufficiency": "sufficient_for_screening",
+            "difficultyRange": {
+              "lower": "A1",
+              "upper": "A2",
+              "boundary": "bracketed"
+            },
+            "usableEvidence": 12,
+            "answered": 12,
+            "skipped": 0,
+            "issued": 12
+          }
+        ],
+        "unassessedSkills": [
+          "grammar",
+          "reading",
+          "writing",
+          "listening",
+          "speaking",
+          "pronunciation"
+        ],
+        "answered": 12,
+        "skipped": 0,
+        "issued": 12
+      }
+    }
+  }
+}
+```
+
+#### Compatibility and release gates
+
+Keep grammar's `purpose`, question array, batch and legacy fields, status values,
+empty-answer handling, result schema and existing attempts intact. In particular,
+legacy `asked`, `correct`, `needed`, `levelReached` and `passed` must not become
+vocabulary scores or inferred levels. When the legacy envelope requires `correct`
+for vocabulary, it must be a constant compatibility placeholder independent of the
+answers, not an actual count. The vocabulary UI must not display that placeholder,
+`levelReached` or `passed` as an assessment result. Optional new properties must
+not be required when reading old grammar responses. Older deployed frontend versions
+accept **only** `type: "quick_screening"`. The frontend in this revision maps a
+valid unknown type to a non-operable fallback; it does **not** implement the vocabulary
+workflow. Before any new type can appear, release and verify the vocabulary-specific
+UI and sanitized DTO, then enforce a negotiated capability or client-version gate on
+the server for creation, discovery, history, reads by ID and responses to actions.
+The gate must also protect clients that are already open or cached, including throughout
+blue-green deployment and rollback. Decide the negotiation mechanism, client adoption
+and expiry policy before rollout; neither the gate nor a vocabulary public route exists
+today. Existing grammar requests, responses and UI remain usable throughout.
+
+The internal DTO strips private vocabulary keys, item mappings and interim per-answer
+information and applies the range rule at the overall, section and skill-estimate
+levels. It currently accepts only the draft `en`/`ru` pair and the known vocabulary
+policy version; malformed states, counters and non-opaque question identifiers fail
+closed. The store verifies issued content against its saved bank before projecting
+the question. A future route must use this mapper without bypassing it, and still
+implement request/version validation and negotiated rollout. Internal tests cover
+paused/terminal DTOs, range masking, nested leakage, opaque IDs and grammar blank
+answers. Before release add HTTP contract tests for both client versions, capability
+gating, paused/restarted questions, idempotency/conflicts and owner isolation, damaged
+keys and no answer leakage. A reviewed content bank, calibrated policy, accessibility
+and end-to-end browser checks remain mandatory before advertising vocabulary.
+
+**Product decisions still open:** reviewed content breadth and sufficiency thresholds;
+range/level copy and whether a level can be suggested; early finish/cancel and repeat
+policy; whether a partial result can create a learning plan; coexistence of a paused
+attempt and a new plan; what per-item or aggregated feedback is allowed after a
+terminal result; error/retry states; and the mandatory sections/aggregation of the
+future multi-skill Quick. The response examples do not decide these questions.
 
 ## 6. Shape rules for new payloads
 

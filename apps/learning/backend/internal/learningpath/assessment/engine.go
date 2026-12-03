@@ -10,12 +10,13 @@ import (
 
 var ErrQuestionAllocation = errors.New("invalid screening question allocation")
 
-// SectionEngine coordinates the released grammar section. Storage and locking
-// remain in the command layer; its inputs come from the persisted snapshot.
+// SectionEngine coordinates skill-specific sections. Only grammar is wired to
+// a released workflow; storage and locking remain in the command layer.
 type SectionEngine struct {
-	policy Policy
-	mode   ModeBlueprint
-	bank   []Question
+	policy   Policy
+	mode     ModeBlueprint
+	bank     []Question
+	language string
 }
 
 func NewSectionEngine(policy Policy, mode ModeBlueprint, bank []Question) (SectionEngine, error) {
@@ -32,6 +33,12 @@ func NewSectionEngine(policy Policy, mode ModeBlueprint, bank []Question) (Secti
 // The writer cannot replace a target, choose a skill, or supply duplicate tasks.
 func (e SectionEngine) Issue(ctx context.Context, language string, band placement.Level, issued int,
 	seen map[string]bool, itemCounts map[string]int, asked []string, writer QuestionWriter) ([]Question, error) {
+	if e.mode.Sections[0].Skill == VocabularySkill {
+		if language != e.language {
+			return nil, errors.New("vocabulary section language mismatch")
+		}
+		return e.issueVocabulary(band, issued, seen, itemCounts)
+	}
 	count := min(e.policy.BatchSize, e.policy.MaxQuestions-issued)
 	var source QuestionSource = BankQuestionSource{Questions: e.bank}
 	slots := source.Select(band, count, seen, itemCounts)
@@ -74,16 +81,36 @@ func (e SectionEngine) Issue(ctx context.Context, language string, band placemen
 }
 
 func (e SectionEngine) Evaluate(question Question, answer string, skip bool) (Outcome, error) {
+	if e.mode.Sections[0].Skill == VocabularySkill {
+		if err := e.validateVocabularyQuestion(question); err != nil {
+			return EvaluationUnavailable, err
+		}
+	}
 	var evaluator AnswerEvaluator = KeyedAnswerEvaluator{}
 	return evaluator.Evaluate(question, answer, skip)
 }
 
 func (e SectionEngine) Decide(current placement.Level, batches []Batch) Decision {
+	if e.mode.Sections[0].Skill == VocabularySkill {
+		return e.decideVocabulary(current, batches)
+	}
 	return Decide(e.policy, current, batches)
 }
 
 func (e SectionEngine) Result(language string, batches []Batch, decision Decision) (Result, string, error) {
-	result := Summarize(e.policy, language, e.bank, batches, decision)
+	var result Result
+	if e.mode.Sections[0].Skill == VocabularySkill {
+		if language != e.language {
+			return Result{}, "", errors.New("vocabulary section language mismatch")
+		}
+		var err error
+		result, err = e.vocabularyResult(batches, decision)
+		if err != nil {
+			return Result{}, "", err
+		}
+	} else {
+		result = Summarize(e.policy, language, e.bank, batches, decision)
+	}
 	sections := make([]SectionState, 0, len(result.Sections))
 	for _, section := range result.Sections {
 		sections = append(sections, SectionState{Skill: AssessedSkill(section.Skill), Status: section.Status})

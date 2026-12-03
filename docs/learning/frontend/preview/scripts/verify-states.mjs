@@ -10,6 +10,7 @@ const browser = await chromium.launch({
 const states = [
   "concept", "new", "done", "current", "unfinished",
   "due", "insufficient", "missing-ai", "unavailable",
+  "ready", "generating", "genfail", "vocabulary", "unsupported",
 ];
 const sections = [
   "Overview", "Learning Path", "Knowledge Base", "Practice",
@@ -45,12 +46,32 @@ try {
       if (section === "Assessments" && state === "unfinished") {
         await page.getByRole("heading", { name: "Assessment paused" }).waitFor();
       }
+      if (section === "Assessments" && state === "current") {
+        await page.getByRole("button", { name: "Open learning path" }).waitFor();
+        assert(await page.getByRole("button", { name: "Start assessment" }).count() === 0, "Current app snapshot starts a fresh assessment with an active path");
+      }
+      if (section === "Assessments" && state === "vocabulary") {
+        await page.getByRole("heading", { name: "Vocabulary assessment sample" }).waitFor();
+      }
+      if (section === "Assessments" && state === "unsupported") {
+        await page.getByRole("heading", { name: "This assessment can’t be opened in this version" }).waitFor();
+        assert(await page.getByRole("button", { name: "Start assessment" }).count() === 0, "Unsupported assessment offers a new attempt");
+      }
+      if (section === "Learning Path" && ["ready", "generating", "genfail"].includes(state)) {
+        const heading = state === "ready" ? "Create your English learning path" : state === "generating" ? "Building your learning path" : "The learning path could not be created";
+        await page.getByRole("heading", { name: heading }).waitFor();
+        assert(await page.getByRole("heading", { name: "Your modules" }).count() === 0, `${state} shows modules before path creation`);
+      }
       if (section === "Practice" && state === "new") {
         await page.getByRole("heading", { name: "Choose how to start practising" }).waitFor();
         assert(await page.getByRole("button", { name: "Start sample activity" }).count() === 0, "Practice starts without a program");
       }
       if (section === "Progress" && (state === "new" || state === "insufficient")) {
-        assert(await page.getByText("Sample B1").count() === 0, "Progress shows a sample level in an empty state");
+        assert(await page.getByText(/Sample [ABC][12]/).count() === 0, "Progress shows a sample level in an empty state");
+      }
+      if (section === "Progress" && state === "concept") {
+        await page.getByText("Sample A2–B1", { exact: true }).waitFor();
+        await page.getByText(/Illustrative screening range from a sample assessment/).waitFor();
       }
       if (section === "AI Tutor" && state === "missing-ai") {
         await page.getByRole("heading", { name: "Connect an AI provider to use the tutor" }).waitFor();

@@ -1,5 +1,6 @@
 "use client"
 
+import { useEffect, useRef, useState } from "react"
 import Link from "next/link"
 import { useTranslations } from "next-intl"
 
@@ -20,6 +21,60 @@ import type { AssessmentAction } from "@/features/path/api"
 import { cn } from "@/lib/utils"
 
 import { AssessmentHeading } from "./start"
+
+/** An unknown assessment cannot be submitted, completed or restarted here. */
+export function AssessmentUnsupported({
+  onRetry,
+  retrying = false,
+  onBack,
+  backHref = "/learning/overview#overview-title",
+  backLabel,
+}: {
+  onRetry?: () => Promise<unknown>
+  retrying?: boolean
+  onBack?: () => void
+  backHref?: string
+  backLabel?: string
+}) {
+  const t = useTranslations("assessment")
+  const heading = useRef<HTMLHeadingElement>(null)
+  const [retried, setRetried] = useState(false)
+
+  useEffect(() => {
+    heading.current?.focus()
+  }, [])
+
+  return (
+    <section className={cn(card, "max-w-[720px] space-y-4 p-5 sm:p-6")}>
+      <h1 ref={heading} tabIndex={-1} className="text-lg font-semibold focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring">
+        {t("unsupportedTitle")}
+      </h1>
+      <p className="text-muted-foreground text-sm">{t("unsupportedText")}</p>
+      <div className="flex flex-wrap gap-2">
+        {onRetry && (
+          <Button className="h-11 px-4 text-sm" disabled={retrying} onClick={() => {
+            setRetried(false)
+            void onRetry().then(() => setRetried(true), () => setRetried(true))
+          }}>
+            {t(retrying ? "loading" : "retry")}
+          </Button>
+        )}
+        {onBack ? (
+          <Button variant="outline" className="h-11 px-4 text-sm" onClick={onBack}>
+            {t("back")}
+          </Button>
+        ) : (
+          <Button asChild variant="outline" className="h-11 px-4 text-sm">
+            <Link href={backHref}>{backLabel ?? t("overview")}</Link>
+          </Button>
+        )}
+      </div>
+      <p role="status" className={cn("text-muted-foreground text-sm", !retried && "sr-only")}>
+        {retried ? t("unsupportedRetry") : ""}
+      </p>
+    </section>
+  )
+}
 
 export function AssessmentLoading({ title }: { title: string }) {
   return (

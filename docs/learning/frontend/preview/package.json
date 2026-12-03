@@ -7,8 +7,11 @@
     "dev": "vite --host 127.0.0.1 --port 5187 --strictPort",
     "build": "vite build",
     "preview": "vite preview --host 127.0.0.1 --port 5187 --strictPort",
-    "capture": "node scripts/capture.mjs",
-    "verify:states": "node scripts/verify-states.mjs"
+    "capture": "node scripts/capture.mjs && node scripts/verify-first-session.mjs --capture && node scripts/verify-unsupported-assessment.mjs --capture",
+    "verify:states": "node scripts/verify-states.mjs",
+    "verify:assessment": "node scripts/verify-assessment.mjs",
+    "verify:first-session": "node scripts/verify-first-session.mjs",
+    "verify:unsupported": "node scripts/verify-unsupported-assessment.mjs"
   },
   "dependencies": {
     "@tailwindcss/vite": "4.3.3",

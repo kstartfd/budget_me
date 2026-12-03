@@ -155,6 +155,12 @@ func batchSignal(batch Batch) signal {
 }
 
 func Decide(p Policy, current placement.Level, batches []Batch) Decision {
+	return decide(p, current, batches, batchSignal, nil)
+}
+
+// decide shares boundary and workload handling while leaving each skill in
+// control of the evidence needed for a signal and sufficient coverage.
+func decide(p Policy, current placement.Level, batches []Batch, signalFor func(Batch) signal, coverage func([]Batch) bool) Decision {
 	d := Decision{Next: current}
 	if len(batches) == 0 {
 		return d
@@ -174,7 +180,7 @@ func Decide(p Policy, current placement.Level, batches []Batch) Decision {
 		if i < 0 || i >= len(positives) {
 			continue
 		}
-		switch batchSignal(batch) {
+		switch signalFor(batch) {
 		case positive:
 			positives[i]++
 		case negative:
@@ -205,7 +211,7 @@ func Decide(p Policy, current placement.Level, batches []Batch) Decision {
 			d.Range = &DifficultyRange{placement.Levels[highPositive], placement.Levels[lowNegative], "bracketed"}
 		}
 	}
-	d.Enough = d.Range != nil && usable >= p.MinQuestions && len(cats) >= p.MinCategories
+	d.Enough = d.Range != nil && usable >= p.MinQuestions && len(cats) >= p.MinCategories && (coverage == nil || coverage(batches))
 	switch {
 	case d.Enough:
 		d.StopReason = "difficulty_boundary"
@@ -217,7 +223,7 @@ func Decide(p Policy, current placement.Level, batches []Batch) Decision {
 	}
 
 	i := placement.Index(current)
-	switch batchSignal(batches[len(batches)-1]) {
+	switch signalFor(batches[len(batches)-1]) {
 	case positive:
 		d.Next = placement.Levels[min(i+1, len(positives)-1)]
 	case negative:
@@ -259,6 +265,15 @@ type SectionResult struct {
 	DifficultyRange     *DifficultyRange `json:"difficultyRange"`
 	UsableEvidence      int              `json:"usableEvidence"`
 	EvidenceIDs         []string         `json:"evidenceIds"`
+	ProbeResults        []ProbeResult    `json:"probeResults,omitempty"`
+}
+
+// ProbeResult describes observed independent answers, not a population-wide
+// vocabulary size or a proficiency certificate.
+type ProbeResult struct {
+	Mode    string `json:"mode"`
+	Usable  int    `json:"usable"`
+	Correct int    `json:"correct"`
 }
 
 func CompletionStatus(d Decision, evidenceCount int) string {
@@ -295,10 +310,20 @@ type Result struct {
 }
 
 func Summarize(p Policy, language string, bank []Question, batches []Batch, d Decision) Result {
+	return summarize(p, language, bank, batches, d, GrammarSkill)
+}
+
+func summarize(p Policy, language string, bank []Question, batches []Batch, d Decision, skill AssessedSkill) Result {
+	unassessed := []string{}
+	for _, candidate := range []AssessedSkill{GrammarSkill, VocabularySkill, ReadingSkill, WritingSkill, ListeningSkill, SpeakingSkill, PronunciationSkill} {
+		if candidate != skill {
+			unassessed = append(unassessed, string(candidate))
+		}
+	}
 	out := Result{
 		BlueprintVersion: p.Version, StopReason: d.StopReason, DifficultyRange: d.Range, ConflictingEvidence: d.Conflict,
 		EvidenceSufficiency: "insufficient", SkillEstimates: []SkillEstimate{},
-		UnassessedSkills:  []string{"vocabulary", "reading", "writing", "listening", "speaking", "pronunciation"},
+		UnassessedSkills:  unassessed,
 		KnowledgeOutcomes: []KnowledgeOutcome{}, DemonstratedStrengths: []KnowledgeOutcome{}, KnowledgeGaps: []KnowledgeOutcome{},
 		RecommendedKnowledgeChecks: []KnowledgeOutcome{}, RecommendedLearningObjectives: []KnowledgeOutcome{}, EvidenceIDs: []string{},
 	}
@@ -320,12 +345,12 @@ func Summarize(p Policy, language string, bank []Question, batches []Batch, d De
 		out.EvidenceSufficiency = "preliminary"
 	}
 	if usable > 0 {
-		out.SkillEstimates = append(out.SkillEstimates, SkillEstimate{"grammar", d.Range, usable})
+		out.SkillEstimates = append(out.SkillEstimates, SkillEstimate{string(skill), d.Range, usable})
 	} else {
-		out.UnassessedSkills = append([]string{"grammar"}, out.UnassessedSkills...)
+		out.UnassessedSkills = append([]string{string(skill)}, out.UnassessedSkills...)
 	}
 	out.Sections = []SectionResult{{
-		Skill: string(GrammarSkill), Status: CompletionStatus(d, len(out.EvidenceIDs)),
+		Skill: string(skill), Status: CompletionStatus(d, len(out.EvidenceIDs)),
 		StopReason: d.StopReason, EvidenceSufficiency: out.EvidenceSufficiency,
 		DifficultyRange: d.Range, UsableEvidence: usable, EvidenceIDs: append([]string(nil), out.EvidenceIDs...),
 	}}
@@ -359,6 +384,9 @@ func Summarize(p Policy, language string, bank []Question, batches []Batch, d De
 		byKey[item.ItemKey] = item
 	}
 	for _, gap := range out.KnowledgeGaps {
+		if skill != GrammarSkill {
+			break // grammar prerequisites do not describe lexical senses
+		}
 		for _, key := range Prerequisites(language, gap.ItemKey) {
 			item, ok := byKey[key]
 			if ok && item.Status != Demonstrated && !checks[key] {

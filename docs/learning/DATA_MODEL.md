@@ -1,6 +1,6 @@
 # Data model
 
-Two parts: **A. current schema** (migrations `0001`-`0038`, read from the current backend tree) and
+Two parts: **A. current schema** (migrations `0001`-`0040`, read from the current backend tree) and
 **B. proposed target schema** (everything in B is `PROPOSED` until its phase starts; see
 `DECISIONS.md`). The source of truth for A is `apps/learning/backend/migrations/`; sqlc
 generates `internal/db` from it (`sqlc.yaml`: `schema: migrations/`).
@@ -102,7 +102,7 @@ Added by the first vertical slice (`VERTICAL_SLICE_V1.md`); expand-only, one con
 
 | Table | Role | Notes |
 | --- | --- | --- |
-| `learning_knowledge_items` (formerly `kb_items`) | Identity of a piece of knowledge: `(language, key)` unique, `kind` (`grammar`/`topic`), `skill`, `cefr_level`, `unit` | Migration 0038 renames the same physical relation and keeps `kb_items` as a write-compatible view; no rows or FKs are copied. Text stays in the embedded library. The CHECKs are widened by P1. |
+| `learning_knowledge_items` (formerly `kb_items`) | Identity of a piece of knowledge: `(language, key)` unique, `kind` (`grammar`/`topic`/`lexeme`), `skill`, `cefr_level`, `unit` | Migration 0038 keeps `kb_items` as a write-compatible view; 0040 adds lexical identities without changing the existing row shape. Text stays in the embedded library. |
 | `learning_evidence` | Append-only proof of what the learner showed | `source`, `practice_mode` (`tracked`/`assessment`; free practice writes nothing), `ref_type='attempt'` + `ref_id` (**no FK**, so clearing history keeps it), `mode`, `outcome`, `score`, `weight` (double precision), `assisted`, `attempt_no`, `hints_used`; `UNIQUE (ref_type, ref_id)`; composite FK to the teacher, cascade |
 | `learner_item_state` | Derived state per teacher and item | `state`, recency-weighted sums, counters, `stage`, `lapses`, `last_success_at`, `due_at`; PK `(teacher_id, item_id)`; the review state is **not** stored |
 | `learning_activities` | Typed learning activities | `type` (`learn/practice/review/apply/assess`), `status` (`open/completed/skipped`), `reason` (`path/due`), `goal`, `item_id`, `topic_id`, `params`; partial unique indexes: one open review per item, one open practice per topic |
@@ -148,9 +148,30 @@ survives a safe rollback and reapplication; original policy and results remain o
 legacy test. An old Quick row lacking a full blueprint or section result keeps NULL.
 Triggers mirror writes by old and new binaries during rollout; new policy JSON also
 contains the full section blueprint, ignored by old decoders. Down refuses independently
-stored section data that cannot be reproduced from the legacy test. Full/Skill
-orchestration, history and additional skill evaluators remain future work. See
+stored section data that cannot be reproduced from the legacy test. A backend-only
+vocabulary experiment uses these same tables on disposable databases: the section's
+private blueprint JSON contains the bank revision, evaluator version, bank and imported
+lexical UUIDs; each question retains its own wording, options and grading key. Its
+answer and evidence are written together. No new schema or public route is added.
+Full/Skill orchestration and history remain future work. See
 [Assessment Modes](ASSESSMENT_MODES.md#5-storage-and-api-rollout).
+
+### A.10 Lexical identity foundation (migration `0040_learning_lexical_identities.sql`)
+
+The existing `(language, key)` unique constraint also identifies `lexeme` rows,
+whose skill must be `vocabulary`. A trigger prevents lexical IDs, languages, keys,
+kinds or skills from being reassigned and prevents conversion of old items into
+lexemes. `learning_lexical_sources` stores a draft source anchor by item and
+explanation language; its composite FK can point only to a `lexeme`. Existing
+knowledge-item columns, `kb_items` view, evidence FKs and assessment rows are not
+changed. The explicit `lexicon-import` command imports only the validated seed and
+rejects conflicting existing identities/provenance; it does not create user evidence.
+
+Down locks both relations, then refuses to run if lexical identities or source rows
+exist. This prevents a concurrent import racing the guard. If no lexical data exists,
+the migration can be reversed after new writers stop; after data exists, use a
+separate preservation/forward-fix plan. Never run the destructive Down of 0037.
+See [Knowledge Base](KNOWLEDGE_BASE.md#12-unpublished-lexical-identity-foundation-p3-17).
 
 ## B. Proposed target schema (PROPOSED)
 

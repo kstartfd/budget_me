@@ -1,0 +1,14 @@
+[
+  {"key":"lexeme-family-mother","topicId":"a1-vocab-people","word":"mother","translation":"мама","context":"член семьи","category":"family","accepted":["mother","mum","mom"]},
+  {"key":"lexeme-family-father","topicId":"a1-vocab-people","word":"father","translation":"папа","context":"член семьи","category":"family","accepted":["father","dad"]},
+  {"key":"lexeme-family-sister","topicId":"a1-vocab-people","word":"sister","translation":"сестра","context":"член семьи","category":"family","accepted":["sister"]},
+  {"key":"lexeme-family-brother","topicId":"a1-vocab-people","word":"brother","translation":"брат","context":"член семьи","category":"family","accepted":["brother"]},
+  {"key":"lexeme-food-bread","topicId":"a1-vocab-food","word":"bread","translation":"хлеб","context":"продукт питания","category":"food","accepted":["bread"]},
+  {"key":"lexeme-food-milk","topicId":"a1-vocab-food","word":"milk","translation":"молоко","context":"напиток","category":"food","accepted":["milk"]},
+  {"key":"lexeme-food-breakfast","topicId":"a1-vocab-food","word":"breakfast","translation":"завтрак","context":"приём пищи","category":"food","accepted":["breakfast"]},
+  {"key":"lexeme-food-dinner","topicId":"a1-vocab-food","word":"dinner","translation":"ужин","context":"приём пищи","category":"food","accepted":["dinner"]},
+  {"key":"lexeme-time-morning","topicId":"a1-vocab-daily","word":"morning","translation":"утро","context":"время суток","category":"time","accepted":["morning"]},
+  {"key":"lexeme-time-evening","topicId":"a1-vocab-daily","word":"evening","translation":"вечер","context":"время суток","category":"time","accepted":["evening"]},
+  {"key":"lexeme-time-weekend","topicId":"a1-vocab-daily","word":"weekend","translation":"выходные","context":"часть недели","category":"time","accepted":["weekend"]},
+  {"key":"lexeme-time-early","topicId":"a1-vocab-daily","word":"early","translation":"рано","context":"о времени","category":"time","accepted":["early"]}
+]

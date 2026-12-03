@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
@@ -8,6 +8,7 @@ import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useAiSettings } from "@/features/ai";
+import { AssessmentUnsupported } from "@/features/assessment/progress";
 import { usePath } from "@/features/path/hooks";
 import type { PathTeacher } from "@/features/path/schemas";
 import { TestRunner } from "@/features/path/components/test-runner";
@@ -122,6 +123,7 @@ function Head({
 }) {
   const t = useTranslations("home");
   const name = useLanguageName();
+  const heading = useRef<HTMLHeadingElement>(null);
   const active = stage.kind === "active";
   const language = teacher ? name(teacher.language) : "";
 
@@ -132,13 +134,17 @@ function Head({
       ? t("overviewSubtitle")
       : t("newLearnerSubtitle", { language });
 
+  useEffect(() => {
+    if (window.location.hash === "#overview-title") heading.current?.focus();
+  }, []);
+
   return (
     <header className="flex flex-wrap items-start justify-between gap-3">
       <div>
         <p className="text-muted-foreground mb-1 text-xs">
           {t("crumb", { page: t("overview") })}
         </p>
-        <h1 className="text-2xl font-semibold tracking-[-0.01em]">{title}</h1>
+        <h1 ref={heading} id="overview-title" tabIndex={-1} className="text-2xl font-semibold tracking-[-0.01em] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring">{title}</h1>
         <p className="text-muted-foreground mt-0.5 text-sm">{subtitle}</p>
       </div>
       {teacher && active && (
@@ -210,6 +216,15 @@ function Body({
             {t(stage.retrying ? "working" : "retry")}
           </Button>
         </div>
+      );
+    case "unsupported":
+      return (
+        <AssessmentUnsupported
+          onRetry={stage.retry}
+          retrying={stage.retrying}
+          backHref={`/learning/path?language=${encodeURIComponent(teacher.language)}`}
+          backLabel={t("languageSettings")}
+        />
       );
     default:
       return (

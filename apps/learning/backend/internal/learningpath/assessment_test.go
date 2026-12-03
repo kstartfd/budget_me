@@ -264,6 +264,30 @@ func TestQuickScreeningResumeAndDuplicateEvidence(t *testing.T) {
 	}
 }
 
+func TestQuickScreeningBlankAnswerRemainsSkip(t *testing.T) {
+	e := setup(t)
+	url, start := screening(t, e, "A1")
+	question := start["questions"].([]any)[0].(map[string]any)
+	key := question["key"].(string)
+	state := submitScreening(t, e, url, map[string]any{"answers": []map[string]any{{"key": key, "answer": ""}}})
+	if progress(t, state)["answered"] != float64(1) {
+		t.Fatalf("blank grammar answer was not recorded: %v", state)
+	}
+	var outcome string
+	var weight float64
+	var count int
+	err := e.pool.QueryRow(t.Context(), `SELECT min(e.outcome), min(e.weight), count(*) FROM learning_path_test_answers a
+		JOIN learning_evidence e ON e.ref_type='assessment_attempt' AND e.ref_id=a.assessment_attempt_id
+		WHERE a.test_id=$1 AND a.question_key=$2`, start["id"], key).Scan(&outcome, &weight, &count)
+	if err != nil || outcome != "skipped" || weight != 0 || count != 1 {
+		t.Fatalf("blank grammar answer evidence: %q %v %d %v", outcome, weight, count, err)
+	}
+	state = submitScreening(t, e, url, map[string]any{"answers": []map[string]any{{"key": key, "answer": ""}}})
+	if progress(t, state)["answered"] != float64(1) {
+		t.Fatalf("blank retry changed grammar progress: %v", state)
+	}
+}
+
 func TestAssessmentSectionResumesWithStoredPolicy(t *testing.T) {
 	e := setup(t)
 	url, start := screening(t, e, "A2")

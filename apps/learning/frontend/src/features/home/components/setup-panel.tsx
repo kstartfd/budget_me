@@ -19,6 +19,8 @@ import {
 } from "@/components/ui/select";
 import { useAuth } from "@/features/auth";
 import { hasQuickAssessment } from "@/features/assessment/availability";
+import { isUnsupportedAssessment } from "@/features/assessment/compatibility";
+import { AssessmentUnsupported } from "@/features/assessment/progress";
 import * as api from "@/features/path/api";
 import { usePathTest } from "@/features/path/hooks";
 import type { PathTeacher } from "@/features/path/schemas";
@@ -57,7 +59,7 @@ export function SetupPanel({
   teacher: PathTeacher;
   stage: Exclude<
     Stage,
-    { kind: "loading" | "active" | "generating" | "failed" | "unavailable" }
+    { kind: "loading" | "active" | "generating" | "failed" | "unavailable" | "unsupported" }
   >;
   /** False while the learner has no AI provider: what needs it waits. */
   aiReady: boolean;
@@ -481,8 +483,19 @@ export function FailedPanel({
   const [stored, saveProfile] = useProfile(teacher.language);
   const [, saveMemory] = useSetupMemory(teacher.language);
   const build = useBuild(teacher);
-  const test = usePathTest(!aiReady ? testId : null);
-  const canRetry = aiReady || !!test.data?.assessment;
+  const test = usePathTest(testId);
+  const canRetry = !!test.data && !test.isError && (aiReady || !!test.data.assessment);
+
+  if (test.data && isUnsupportedAssessment(test.data)) {
+    return (
+      <AssessmentUnsupported
+        onRetry={() => test.refetch()}
+        retrying={test.isFetching}
+        backHref={`/learning/path?language=${encodeURIComponent(teacher.language)}`}
+        backLabel={t("languageSettings")}
+      />
+    );
+  }
 
   return (
     <section

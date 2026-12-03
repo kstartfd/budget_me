@@ -16,14 +16,70 @@ Phase 1. Section 1 describes what exists; sections 2-8 are `PROPOSED`. Tables ar
 
 | Need | Today |
 | --- | --- |
-| Stable canonical item id | id is unique only inside a file; `source_id` references are untyped text |
+| Stable canonical item id | Legacy topic `source_id` is untyped text; the small lexical seed now has explicit keys and persistent IDs as described below |
 | Language-level identity | the same `a1-to-be` exists as separate rows in `en_ru` and `en_en`; nothing says they are the same item |
 | Prerequisites / dependencies | none (only `related` between rules and `tags`) |
 | Taxonomy | `unit` free-text label inside a level |
-| Sources / provenance | none |
+| Sources / provenance | No general source model; migration 0040 stores the draft lexical seed's source anchor |
 | Versioning | a content edit changes behaviour for everyone at the next deploy; no history |
 | Kinds beyond topic/rule | no pronunciation, functional language, communication tasks, objectives |
 | Above B2, other pairs | not covered (the AI writes the program) |
+
+### 1.2 Unpublished lexical identity foundation (P3-17)
+
+The existing topic-level word lists lack word-sense IDs, disambiguation, reviewed
+answer variants and assessment distractors. In particular, `en_en` and `es_es`
+have no per-topic word lists; Spanish lists also contain slash-separated forms and
+translations. List positions, translated labels and spelling hashes are not stable
+identities. They must not be used as if they were reviewed lexical knowledge items.
+
+[`curriculum/lexicon/en_ru_v1.json`](../../apps/learning/backend/internal/learningpath/curriculum/lexicon/en_ru_v1.json)
+adds 12 explicitly assigned, immutable sense keys for an English/Russian A1 seed,
+each linked to an exact existing vocabulary-topic word and translation, plus a sense
+context, category and initial accepted forms. Validation rejects duplicate keys,
+overlapping accepted forms and broken source references. The related internal
+assessment creates recognition and independent recall probes from this seed. The
+extra contexts, accepted variants, generated wording and distractors still require
+linguistic review; this seed is neither complete A1–B2 coverage nor a released bank.
+Keys are per studied language and must never be reassigned to another meaning; level
+and localized wording are attributes, not parts of identity.
+
+Migration [`0040_learning_lexical_identities.sql`](../../apps/learning/backend/migrations/0040_learning_lexical_identities.sql)
+expands `learning_knowledge_items.kind` to include `lexeme` and requires its skill to
+be `vocabulary`. The existing unique `(language, key)` assigns one UUID per studied
+language and sense key; a trigger prevents reassignment of a lexical UUID, language,
+key, kind or skill, including conversion of an existing topic into a lexeme. A
+separate `learning_lexical_sources` row records the explanation language, source
+topic, word, translation, sense context and seed version; a composite FK ensures it
+references a lexeme. The old `kb_items` view and its eight columns are unchanged.
+
+[`learningkb`](../../apps/learning/backend/internal/learningkb/lexicon.go) validates
+the entire seed against the existing topic library before writing, locks identities
+in a stable order and imports atomically. Re-imports preserve UUIDs. A collision with
+an existing non-lexeme, missing provenance or changed source/version/level/category
+fails without overwriting existing rows; reconciliation and versioned content updates
+remain future work. The importer does not store answer keys, create attempts or
+evidence, or enable a capability. The draft source is still not linguistically reviewed.
+
+After applying migration 0040, an operator can run the optional importer from
+`apps/learning/backend` with `DATABASE_URL` set:
+
+```sh
+go run ./cmd/lexicon-import -language en -explanation ru
+```
+
+It is not a startup or deploy hook and currently supports only the embedded `en`/`ru`
+seed. The runtime backend image does not yet package this command; running it needs
+a Go toolchain or a separately built operator binary. Apply 0040 before running it;
+old grammar readers/writers and the `kb_items` view remain compatible. The migration
+takes table locks, so assess lock duration on
+the target database. Its Down locks both tables and refuses to run while any lexical
+identity or provenance exists. Stop all new writers before a rollback; once data
+exists, a separate data-preserving rollback/forward-fix plan is required. Never use
+the destructive Down of 0037. The internal vocabulary experiment now links issued
+questions and evidence to these UUIDs and snapshots its private keys and source bank
+in a disposable database. It is not a public assessment integration. Reviewed
+multilingual content and the full P1 importer/read switch are still missing.
 
 ## 2. Target model
 
@@ -50,8 +106,8 @@ nodes), not once per pair.
 - Natural key `(language, key)`; `key` is the existing library id for migrated items (`a1-to-be`). **Keys are immutable.** Renaming = new item + `superseded_by` on the old one; deleting = `status = deprecated` (kept, never reused).
 - Today's keys **embed the level** (`a1-to-be`; `TestLibraryIsWellFormed` requires the id to start with the file's level). After migration the key is just an opaque slug: if an item's level is corrected the key stays and only `cefr_level` changes. The "id starts with level" assertion applies to legacy keys only and must be relaxed for new ones.
 - `learning_knowledge_items.id` (uuid) is generated on first import and is what
-  every foreign key uses. The old `learning_knowledge_items` name is a compatibility view after
-  migration 0038.
+  every foreign key uses. After migration 0038, `kb_items` is the compatibility view
+  and `learning_knowledge_items` is the physical table.
 - Evidence references **items**, never versions; versions describe how the item was taught at a time.
 - A program topic stores a snapshot of the text shown (as today) **and** `kb_item_id` + the `version` it was built from, so history stays readable after edits.
 

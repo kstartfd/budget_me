@@ -5,6 +5,8 @@ import { useTranslations } from "next-intl"
 import { IconChevronLeft } from "@tabler/icons-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
+import { isUnsupportedAssessment } from "@/features/assessment/compatibility"
+import { AssessmentUnsupported } from "@/features/assessment/progress"
 import { useMutation, useQuery } from "@tanstack/react-query"
 import { answerBatch, fetchJob, startBuild } from "../api"
 import { usePathTest } from "../hooks"
@@ -78,6 +80,17 @@ export function TestRunner({
 
   const current = test ?? query.data
   if (!current) return null
+
+  // An unfamiliar value must never fall through to a verdict or answer form.
+  if (isUnsupportedAssessment(current) || (query.data && isUnsupportedAssessment(query.data))) {
+    return (
+      <AssessmentUnsupported
+        onRetry={() => query.refetch().then(({ data }) => { if (data) setTest(data) })}
+        retrying={query.isFetching}
+        onBack={() => onClose(false)}
+      />
+    )
+  }
 
   if (current.status === "done") {
     if (onFinished && current.kind === "placement") {

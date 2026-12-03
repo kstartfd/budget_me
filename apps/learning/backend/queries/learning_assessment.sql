@@ -47,3 +47,23 @@ SELECT s.id, s.skill, s.position, s.status, s.policy_snapshot, s.blueprint_snaps
 FROM learning_assessment_sections s
 JOIN learning_path_tests t ON t.id = s.test_id
 WHERE s.test_id = $1 AND t.user_id = $2 AND s.skill = $3;
+
+-- name: InsertVocabularyAssessmentSection :exec
+INSERT INTO learning_assessment_sections (
+    id, test_id, skill, position, status, blueprint_version, policy_snapshot,
+    blueprint_snapshot, current_band, created_at
+) VALUES ($1, $2, 'vocabulary', 0, 'created', $3, $4, $5, $6, $7);
+
+-- name: LinkVocabularyAssessmentQuestion :exec
+INSERT INTO learning_assessment_section_questions (test_id, question_key, skill, section_id)
+VALUES ($1, $2, 'vocabulary', $3);
+
+-- name: UpdateVocabularyAssessmentSection :execrows
+UPDATE learning_assessment_sections
+SET status = $3, current_band = $4, current_batch = $5, answered = $6
+WHERE id = $1 AND test_id = $2 AND skill = 'vocabulary';
+
+-- name: FinishVocabularyAssessmentSection :execrows
+UPDATE learning_assessment_sections
+SET status = $3, answered = $4, stop_reason = $5, result_snapshot = $6, completed_at = $7
+WHERE id = $1 AND test_id = $2 AND skill = 'vocabulary';

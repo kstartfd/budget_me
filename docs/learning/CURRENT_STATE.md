@@ -318,7 +318,7 @@ Full mapping and the backlog are in `IMPLEMENTATION_PLAN.md`. Condensed:
 | R-04 | BYO-key cost: adaptive features that call the AI more often spend the learner's money; budgets/pacing exist and must be extended, not bypassed. |
 | R-05 | Provider variance in structured output quality; today mitigated by validators + one retry. |
 | R-06 | Extension and capture API are external contracts (tokens in users' browsers); the notebook API must stay stable. |
-| R-07 | The frontend parses status/kind fields with **closed `z.enum`s** (`features/path/schemas.ts`). A new enum value from the backend (e.g. test status `incomplete`, topic status `blocked`) breaks the existing screens until the frontend tolerates it; rollouts need frontend-first sequencing (`API_CONTRACTS.md` rule 3). |
+| R-07 | At the audit, the frontend parsed status/kind fields with **closed `z.enum`s** (`features/path/schemas.ts`). The assessment slice now has an unsupported fallback in this revision; other domains and older deployed clients remain at risk. New values also need server-side capability/version gating (`API_CONTRACTS.md` rule 3). See `IMPLEMENTATION_STATUS.md` for current progress. |
 
 ## 12. Reusable components (do not rebuild)
 

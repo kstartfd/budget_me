@@ -19,11 +19,13 @@ import * as api from "@/features/path/api"
 import type { PathTeacher, PathTest } from "@/features/path/schemas"
 
 import { hasQuickAssessment } from "./availability"
+import { isUnsupportedAssessment } from "./compatibility"
 import { AssessmentPlan } from "./plan"
 import {
   AssessmentLoading,
   AssessmentRecovery,
   AssessmentResume,
+  AssessmentUnsupported,
 } from "./progress"
 import { AssessmentQuestion } from "./question"
 import { AssessmentResults } from "./results"
@@ -37,9 +39,11 @@ import {
 const parseId = (value: unknown) =>
   typeof value === "string" && value ? value : null
 
-const grammarProgress = (test: PathTest) =>
-  test.assessment?.sections?.find((section) => section.skill === "grammar") ??
-  test.assessment
+const grammarProgress = (test: PathTest) => {
+  const assessment = test.assessment
+  if (assessment?.type !== "quick_screening") return undefined
+  return assessment.sections?.find((section) => section.skill === "grammar") ?? assessment
+}
 
 export function AssessmentScreen() {
   const t = useTranslations("assessment")
@@ -171,7 +175,7 @@ function AssessmentFlow({ teacher }: { teacher: PathTeacher }) {
     setView("select")
   }
   const test = state.data
-  const progress = test?.assessment
+  const progress = test?.assessment?.type === "quick_screening" ? test.assessment : undefined
   const section = test ? grammarProgress(test) : undefined
   const pending = change.isPending
   const action = (next: api.AssessmentAction) => {
@@ -181,6 +185,15 @@ function AssessmentFlow({ teacher }: { teacher: PathTeacher }) {
   const pathUrl = `/learning/path?language=${encodeURIComponent(language)}`
   const failure = change.error?.message
   const question = test?.questions[0]
+
+  if (test && isUnsupportedAssessment(test)) {
+    return (
+      <div className="anim-fade space-y-5">
+        <LanguageSwitcher className="lg:hidden" />
+        <AssessmentUnsupported onRetry={() => state.refetch()} retrying={state.isFetching} />
+      </div>
+    )
+  }
 
   if (
     view === "questions" &&

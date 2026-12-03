@@ -21,7 +21,7 @@ import { ProfileCard, SetupPanel } from "./setup-panel";
 
 type SetupStage = Exclude<
   Stage,
-  { kind: "loading" | "active" | "generating" | "failed" | "unavailable" }
+  { kind: "loading" | "active" | "generating" | "failed" | "unavailable" | "unsupported" }
 >;
 
 /** Overview before the language has a program. All summary blocks are honest

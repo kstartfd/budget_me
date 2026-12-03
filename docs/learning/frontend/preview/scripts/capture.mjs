@@ -67,7 +67,65 @@ const shots = [
   { name: "48-practice-new-telegram", viewport: telegram, section: "Practice", state: "new" },
   { name: "49-ai-tutor-missing-ai-key-telegram", viewport: telegram, section: "AI Tutor", state: "missing-ai" },
   { name: "50-progress-insufficient-telegram", viewport: telegram, section: "Progress", state: "insufficient" },
+  { name: "51-quick-question-desktop", viewport: desktop, section: "Assessments", state: "new", flow: "quick-question" },
+  { name: "52-quick-question-telegram", viewport: telegram, section: "Assessments", state: "new", flow: "quick-question", fullPage: true },
+  { name: "53-quick-paused-desktop", viewport: desktop, section: "Assessments", state: "new", flow: "quick-paused" },
+  { name: "54-quick-paused-telegram", viewport: telegram, section: "Assessments", state: "new", flow: "quick-paused", fullPage: true },
+  { name: "55-quick-result-desktop", viewport: desktop, section: "Assessments", state: "new", flow: "quick-result" },
+  { name: "56-quick-result-telegram", viewport: telegram, section: "Assessments", state: "new", flow: "quick-result", fullPage: true },
+  { name: "57-vocabulary-choice-desktop", viewport: desktop, section: "Assessments", state: "vocabulary", flow: "vocabulary-choice" },
+  { name: "58-vocabulary-choice-telegram", viewport: telegram, section: "Assessments", state: "vocabulary", flow: "vocabulary-choice", fullPage: true },
+  { name: "59-vocabulary-typing-desktop", viewport: desktop, section: "Assessments", state: "vocabulary", flow: "vocabulary-typing" },
+  { name: "60-vocabulary-typing-telegram", viewport: telegram, section: "Assessments", state: "vocabulary", flow: "vocabulary-typing", fullPage: true },
+  { name: "61-vocabulary-paused-desktop", viewport: desktop, section: "Assessments", state: "vocabulary", flow: "vocabulary-paused" },
+  { name: "62-vocabulary-paused-telegram", viewport: telegram, section: "Assessments", state: "vocabulary", flow: "vocabulary-paused", fullPage: true },
+  { name: "63-vocabulary-result-desktop", viewport: desktop, section: "Assessments", state: "vocabulary", flow: "vocabulary-result" },
+  { name: "64-vocabulary-result-telegram", viewport: telegram, section: "Assessments", state: "vocabulary", flow: "vocabulary-result", fullPage: true },
+  { name: "65-vocabulary-insufficient-desktop", viewport: desktop, section: "Assessments", state: "vocabulary", flow: "vocabulary-insufficient" },
+  { name: "66-vocabulary-insufficient-telegram", viewport: telegram, section: "Assessments", state: "vocabulary", flow: "vocabulary-insufficient", fullPage: true },
+  { name: "67-path-ready-desktop", viewport: desktop, section: "Learning Path", state: "ready" },
+  { name: "68-path-ready-telegram", viewport: telegram, section: "Learning Path", state: "ready", fullPage: true },
+  { name: "69-path-generating-desktop", viewport: desktop, section: "Learning Path", state: "generating" },
+  { name: "70-path-generating-telegram", viewport: telegram, section: "Learning Path", state: "generating", fullPage: true },
+  { name: "71-path-failed-desktop", viewport: desktop, section: "Learning Path", state: "genfail" },
+  { name: "72-path-failed-telegram", viewport: telegram, section: "Learning Path", state: "genfail", fullPage: true },
+  { name: "73-assessment-current-app-desktop", viewport: desktop, section: "Assessments", state: "current" },
+  { name: "74-assessment-current-app-telegram", viewport: telegram, section: "Assessments", state: "current", fullPage: true },
 ];
+
+async function showFlow(page, flow) {
+  if (!flow) return;
+  if (flow.startsWith("quick-")) {
+    await page.getByRole("button", { name: "Continue", exact: true }).click();
+    await page.getByRole("button", { name: "Start assessment" }).click();
+    if (flow === "quick-question") return;
+    await page.getByRole("radio", { name: "is", exact: true }).check();
+    await page.getByRole("button", { name: "Continue", exact: true }).click();
+    if (flow === "quick-paused") {
+      await page.getByRole("button", { name: "Save and exit" }).click();
+      return;
+    }
+    await page.getByLabel("Your answer").fill("went");
+    await page.getByRole("button", { name: "Continue", exact: true }).click();
+    return;
+  }
+  await page.getByRole("button", { name: "Start sample assessment" }).click();
+  if (flow === "vocabulary-choice") return;
+  if (flow === "vocabulary-insufficient") {
+    await page.getByRole("button", { name: "I don't know" }).click();
+    await page.getByRole("button", { name: "I don't know" }).click();
+    return;
+  }
+  await page.getByRole("radio", { name: "sister", exact: true }).check();
+  await page.getByRole("button", { name: "Continue", exact: true }).click();
+  if (flow === "vocabulary-typing") return;
+  if (flow === "vocabulary-paused") {
+    await page.getByRole("button", { name: "Save and exit" }).click();
+    return;
+  }
+  await page.getByLabel("Your answer in English").fill("bread");
+  await page.getByRole("button", { name: "Continue", exact: true }).click();
+}
 
 await mkdir(output, { recursive: true });
 try {
@@ -98,11 +156,12 @@ try {
       await page.getByRole("button", { name: "Open menu" }).click();
       await nav(page).waitFor();
     }
+    await showFlow(page, shot.flow);
     await page.evaluate(() => document.fonts.ready);
     // Let the navigation hover/selection transition settle before capture.
     await page.waitForTimeout(200);
     if (errors.length) throw new Error(`${shot.name}: ${errors.join("; ")}`);
-    await page.screenshot({ path: path.join(output, `${shot.name}.png`) });
+    await page.screenshot({ path: path.join(output, `${shot.name}.png`), fullPage: Boolean(shot.fullPage) });
     console.log(`${shot.name}.png — ${shot.viewport.width}×${shot.viewport.height}`);
     await context.close();
   }

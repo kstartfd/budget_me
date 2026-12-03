@@ -84,6 +84,7 @@ type Querier interface {
 	// time is never lost.
 	FinishLearningPathLesson(ctx context.Context, arg FinishLearningPathLessonParams) (LearningPathLesson, error)
 	FinishLearningPathTest(ctx context.Context, arg FinishLearningPathTestParams) error
+	FinishVocabularyAssessmentSection(ctx context.Context, arg FinishVocabularyAssessmentSectionParams) (int64, error)
 	GetActiveLearningPath(ctx context.Context, arg GetActiveLearningPathParams) (LearningPath, error)
 	GetActiveLearningPathLesson(ctx context.Context, userID pgtype.UUID) (LearningPathLesson, error)
 	GetArchivedTopicChat(ctx context.Context, arg GetArchivedTopicChatParams) (LearningChat, error)
@@ -119,6 +120,7 @@ type Querier interface {
 	GetLearningToken(ctx context.Context, arg GetLearningTokenParams) (LearningToken, error)
 	GetLearningTopic(ctx context.Context, arg GetLearningTopicParams) (LearningTopic, error)
 	GetLearningTopicPlanForUpdate(ctx context.Context, arg GetLearningTopicPlanForUpdateParams) (LearningTopicPlan, error)
+	GetLexicalSource(ctx context.Context, arg GetLexicalSourceParams) (LearningLexicalSource, error)
 	GetNextLearningPathExerciseGeneration(ctx context.Context, topicID pgtype.UUID) (int32, error)
 	GetOpenAssessment(ctx context.Context, arg GetOpenAssessmentParams) (LearningPathTest, error)
 	GetOpenLearningPathTest(ctx context.Context, arg GetOpenLearningPathTestParams) (LearningPathTest, error)
@@ -155,11 +157,15 @@ type Querier interface {
 	InsertLearningTeacher(ctx context.Context, arg InsertLearningTeacherParams) (LearningTeacher, error)
 	InsertLearningToken(ctx context.Context, arg InsertLearningTokenParams) (LearningToken, error)
 	InsertLearningTopic(ctx context.Context, arg InsertLearningTopicParams) (LearningTopic, error)
+	InsertLexicalKnowledgeItem(ctx context.Context, arg InsertLexicalKnowledgeItemParams) (int64, error)
+	InsertLexicalSource(ctx context.Context, arg InsertLexicalSourceParams) error
 	InsertUser(ctx context.Context, arg InsertUserParams) (User, error)
+	InsertVocabularyAssessmentSection(ctx context.Context, arg InsertVocabularyAssessmentSectionParams) error
 	IntroduceLearningEntries(ctx context.Context, arg IntroduceLearningEntriesParams) (int64, error)
 	KnownLearningTextHashes(ctx context.Context, arg KnownLearningTextHashesParams) ([][]byte, error)
 	// Leaving the page of a rule: the sitting stays for a short while, then goes.
 	LeaveLearningRulePractice(ctx context.Context, arg LeaveLearningRulePracticeParams) error
+	LinkVocabularyAssessmentQuestion(ctx context.Context, arg LinkVocabularyAssessmentQuestionParams) error
 	ListActiveLearningPaths(ctx context.Context, userID pgtype.UUID) ([]LearningPath, error)
 	ListArchivedTopicChats(ctx context.Context, arg ListArchivedTopicChatsParams) ([]ListArchivedTopicChatsRow, error)
 	// Entries to review now: overdue ones first, then the ones never reviewed.
@@ -197,6 +203,7 @@ type Querier interface {
 	ListOpenLearningActivities(ctx context.Context, arg ListOpenLearningActivitiesParams) ([]LearningActivity, error)
 	ListUsersWithoutAccount(ctx context.Context) ([]User, error)
 	LockAssessment(ctx context.Context, arg LockAssessmentParams) (LearningPathTest, error)
+	LockKnowledgeItemByKey(ctx context.Context, arg LockKnowledgeItemByKeyParams) (LearningKnowledgeItem, error)
 	LockLearnerItemState(ctx context.Context, arg LockLearnerItemStateParams) (LearnerItemState, error)
 	LockLearningCaptureLease(ctx context.Context, arg LockLearningCaptureLeaseParams) (LearningCapture, error)
 	LockLearningChat(ctx context.Context, arg LockLearningChatParams) (LearningChat, error)
@@ -257,6 +264,7 @@ type Querier interface {
 	UpdateLearningEntry(ctx context.Context, arg UpdateLearningEntryParams) (LearningEntry, error)
 	UpdateLearningPathTopicStatus(ctx context.Context, arg UpdateLearningPathTopicStatusParams) (int64, error)
 	UpdateLearningTopic(ctx context.Context, arg UpdateLearningTopicParams) (LearningTopic, error)
+	UpdateVocabularyAssessmentSection(ctx context.Context, arg UpdateVocabularyAssessmentSectionParams) (int64, error)
 	// The first learning loop: knowledge items, evidence, item state, activities.
 	// See docs/learning/VERTICAL_SLICE_V1.md. Every query that reads a learner's
 	// rows is scoped by user_id; an id of another learner is simply not found.

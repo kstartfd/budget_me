@@ -9,6 +9,9 @@ import { card } from "@/features/home/components/parts"
 import type { PathQuestion } from "@/features/path/schemas"
 import { cn } from "@/lib/utils"
 
+import { AssessmentUnsupported } from "./progress"
+import { UNSUPPORTED_ASSESSMENT_VALUE } from "./schemas"
+
 export function AssessmentQuestion({
   question,
   language,
@@ -42,6 +45,8 @@ export function AssessmentQuestion({
     window.scrollTo(0, 0)
     title.current?.focus({ preventScroll: true })
   }, [])
+
+  if (type === UNSUPPORTED_ASSESSMENT_VALUE) return <AssessmentUnsupported />
 
   return (
     <div className="mx-auto w-full max-w-[720px] space-y-4">

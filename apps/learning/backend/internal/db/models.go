@@ -868,6 +868,17 @@ type LearningKnowledgeItem struct {
 	CreatedAt pgtype.Timestamptz
 }
 
+type LearningLexicalSource struct {
+	ItemID              pgtype.UUID
+	ItemKind            string
+	ExplanationLanguage string
+	SourceTopicKey      string
+	SourceWord          string
+	SourceTranslation   string
+	SenseContext        string
+	LexiconVersion      string
+}
+
 type LearningPath struct {
 	ID                  pgtype.UUID
 	UserID              pgtype.UUID

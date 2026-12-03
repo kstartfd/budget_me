@@ -4,6 +4,7 @@ import { useEffect } from "react"
 import { useQuery, useQueryClient } from "@tanstack/react-query"
 
 import { useAuth } from "@/features/auth"
+import { isUnsupportedAssessment } from "@/features/assessment/compatibility"
 import { ApiError, fetchJob } from "@/features/path/api"
 import { usePathTest, useTeachers } from "@/features/path/hooks"
 import type { PathTeacher } from "@/features/path/schemas"
@@ -27,6 +28,7 @@ export type Stage =
   | { kind: "generating"; jobId: string; testId: string | null }
   | { kind: "failed"; message: string; testId: string | null }
   | { kind: "unavailable"; retry: () => void; retrying: boolean }
+  | { kind: "unsupported"; retry: () => Promise<unknown>; retrying: boolean }
 
 const buildPollMs = 1500
 
@@ -98,6 +100,9 @@ export function useSetupStage(teacher: PathTeacher | null): Stage {
       return { kind: "unavailable", retry: () => void test.refetch(), retrying: test.isFetching }
 
     if (!test.data) return { kind: "loading" }
+
+    if (isUnsupportedAssessment(test.data))
+      return { kind: "unsupported", retry: () => test.refetch(), retrying: test.isFetching }
 
     if (test.data.status === "in_progress")
       return { kind: "assess-resume", testId: memory.testId, answered: test.data.asked }

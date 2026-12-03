@@ -103,16 +103,9 @@ func TestLearningLoopMigration(t *testing.T) {
 	legacy.check(t, ctx, pool, "after up again")
 	mustHaveLoopTables(t, ctx, pool, true)
 
-	if err := goose.DownContext(ctx, sqlDB, "."); err != nil {
-		t.Fatalf("assessment down: %v", err)
-	}
-	legacy.check(t, ctx, pool, "after assessment down")
-	mustHaveLoopTables(t, ctx, pool, true)
-	if err := goose.UpToContext(ctx, sqlDB, ".", 37); err != nil {
-		t.Fatalf("assessment up again: %v", err)
-	}
-	legacy.check(t, ctx, pool, "after assessment up again")
-
+	// 0037's Down deletes assessment tests and evidence. Do not exercise it:
+	// preservation of existing assessments through later migrations is covered
+	// by TestAssessmentSectionsMigrationAndOldWriter.
 }
 
 type legacyRows struct {

@@ -359,6 +359,12 @@ return an empty array. Full and Skill Assessment are not advertised. Missing
 `language` returns 400. This is a capability boundary, not a claim that the
 target three-skill Quick mode is finished.
 
+The unpublished vocabulary persistence experiment and its sanitized response DTO
+have no HTTP routes and do not alter this capability response. Vocabulary assessment
+remains unavailable.
+The [proposed vocabulary public contract](../../../../docs/learning/API_CONTRACTS.md#proposed-vocabulary-assessment-public-contract-p3-17)
+is design documentation, not an implemented endpoint or capability.
+
 | Method and path | Request and response |
 | --- | --- |
 | `POST /tests` | `{language, translationLanguage, purpose:"quick_screening", startPoint?}`. English and Spanish have curated assessments. `startPoint` accepts A1–B2 and defaults to A2. The route returns `201` with the open assessment for the profile or starts a new one. |
@@ -380,6 +386,17 @@ top-level fields remain available. Use the optional `result.difficultyRange` and
 showing a screening result. `levelReached` remains a legacy planning label. Foreign IDs
 return `404`. Methodology and limits are documented in
 [Quick Screening](../../../../docs/learning/QUICK_SCREENING.md).
+
+**Frontend compatibility:** the frontend in this revision treats unknown non-empty
+test kinds, assessment types, lifecycle statuses and question formats as unsupported:
+it offers a read-only retry and navigation away, without submitting or reporting a
+result. Missing required fields and wrong types still fail validation. Historical
+grammar responses without optional section or question-format metadata remain valid.
+This changes no server contract and does not enable vocabulary. Older deployed clients
+still reject new assessment types; before introducing one, the server must negotiate
+client capability/version on creation, discovery, history, reads and action responses,
+including cached/open clients during blue-green deploy and rollback. That gate is not
+implemented. See the [proposed rollout](../../../../docs/learning/API_CONTRACTS.md#compatibility-and-release-gates).
 
 ## Rule book and practice on a rule (session only)
 

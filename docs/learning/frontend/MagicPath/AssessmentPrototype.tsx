@@ -1,8 +1,9 @@
-import { useEffect, useState } from "react";
-import { BookOpen, Check, ClipboardCheck, Headphones, Mic, Pause, Play, RotateCcw } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { Check, Pause } from "lucide-react";
 import type { Language, Page, Preview } from "./WorkspacePages";
+import type { OnboardingProfile } from "./OnboardingPrototype";
 type Mode = "quick" | "full" | "skill" | "manual" | "scratch";
-type Step = "choose" | "intro" | "question" | "paused" | "result" | "path";
+type Step = "choose" | "intro" | "question" | "paused" | "result" | "path" | "needs-key";
 type Skill = "Grammar" | "Vocabulary" | "Reading" | "Listening" | "Writing" | "Speaking" | "Pronunciation";
 type Question = {
   kind: string;
@@ -11,12 +12,17 @@ type Question = {
   options?: string[];
   expected?: string;
 };
+type SkillResult = { answered: number; correct: number; skipped?: number };
+type SavedAssessment = {
+  results?: Partial<Record<Skill, SkillResult>>;
+  history?: { skill: Skill; date: string; correct: number }[];
+  paused?: boolean;
+};
 const card = "rounded-xl border border-[#e6e6e3] bg-white";
-const muted = "text-[#777773]";
-const button = "inline-flex min-h-9 items-center justify-center gap-2 rounded-md bg-[#292929] px-3.5 py-2 text-[12px] font-semibold text-white hover:bg-black focus-visible:outline-2 focus-visible:outline-offset-2 disabled:opacity-40";
-const secondary = "inline-flex min-h-9 items-center justify-center gap-2 rounded-md border border-[#e6e6e3] bg-white px-3.5 py-2 text-[12px] font-medium hover:bg-[#f5f5f3] focus-visible:outline-2 focus-visible:outline-offset-2";
-const skills: Skill[] = ["Grammar", "Vocabulary", "Reading", "Listening", "Writing", "Speaking", "Pronunciation"];
-const available: Skill[] = ["Grammar"];
+const muted = "text-[#646460]";
+const button = "inline-flex min-h-11 items-center justify-center gap-2 rounded-md bg-[#292929] px-4 py-2 text-[13px] font-semibold text-white hover:bg-black focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#292929] disabled:cursor-not-allowed disabled:opacity-40";
+const secondary = "inline-flex min-h-11 items-center justify-center gap-2 rounded-md border border-[#d4d4d2] bg-white px-4 py-2 text-[13px] font-medium hover:bg-[#f5f5f3] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#292929] disabled:cursor-not-allowed disabled:opacity-40";
+const headingFocus = "focus-visible:rounded-sm focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#292929]";
 const bank: Record<Skill, Question[]> = {
   Grammar: [{
     kind: "Recognition",
@@ -70,133 +76,290 @@ const bank: Record<Skill, Question[]> = {
     prompt: "Pronunciation needs validated acoustic evaluation; a transcript alone is insufficient."
   }]
 };
+
+// These Spanish sample questions already appear in the prototype's Practice view.
+const spanishGrammar: Question[] = [{
+  kind: "Choose an answer",
+  prompt: "Choose the correct introduction.",
+  options: ["Yo soy estudiante.", "Yo es estudiante.", "Yo ser estudiante."],
+  expected: "Yo soy estudiante."
+}, {
+  kind: "Complete the sentence",
+  prompt: "Ayer yo ___ al mercado.",
+  expected: "fui"
+}];
 export function AssessmentPrototype({
   language,
   initialMode,
   preview,
   go,
-  onPathCreated
+  onPathCreated,
+  directStart = false,
+  profile,
+  aiConnected = false,
+  onOpenSettings,
+  resumeAfterSettings = false,
+  onConsumeResume
 }: {
   language: Language;
   initialMode: Mode;
   preview: Preview;
   go: (page: Page) => void;
-  onPathCreated: () => void;
+  onPathCreated: (mode: "quick" | "manual" | "scratch", level: string | null) => void;
+  directStart?: boolean;
+  profile?: OnboardingProfile;
+  aiConnected?: boolean;
+  onOpenSettings: () => void;
+  resumeAfterSettings?: boolean;
+  onConsumeResume: () => void;
 }) {
   const storageKey = `magicpath.learning.assessment.${language}`;
-  const [saved] = useState(() => {
-    try {
-      return JSON.parse(localStorage.getItem(storageKey) ?? "null") as {
-        results?: Partial<Record<Skill, {
-          answered: number;
-          correct: number;
-        }>>;
-        history?: {
-          skill: Skill;
-          date: string;
-          correct: number;
-        }[];
-      } | null;
-    } catch {
-      return null;
-    }
+  const questions = language === "Spanish" ? spanishGrammar : bank.Grammar;
+  const [initialStorage] = useState(() => {
+    const read = (storage: Storage, key: string): SavedAssessment | null => {
+      try {
+        return JSON.parse(storage.getItem(key) ?? "null") as SavedAssessment | null;
+      } catch {
+        return null;
+      }
+    };
+    const existing = read(localStorage, storageKey);
+    const exampleKey = `${storageKey}.unfinished-preview`;
+    const example = read(sessionStorage, exampleKey);
+    const existingComplete = (existing?.results?.Grammar?.answered ?? 0) >= questions.length;
+    const hasExistingAttempt = Boolean(existing?.paused || (existing?.results?.Grammar?.answered ?? 0) > 0);
+    // A synthetic paused state must not create an attempt in the current-app snapshot.
+    const useExample = (preview === "unfinished" || (preview === "generating" && example?.paused)) && (!hasExistingAttempt || existingComplete);
+    return useExample
+      ? { storage: sessionStorage, key: exampleKey, saved: example?.paused ? example : null }
+      : { storage: localStorage, key: storageKey, saved: existing };
   });
-  const [step, setStep] = useState<Step>(preview === "unfinished" ? "paused" : "choose");
+  const saved = initialStorage.saved;
+  const savedAnswers = saved?.results?.Grammar?.answered ?? 0;
+  const initialResults = saved?.results ?? {};
+  const initialPaused = preview === "unfinished" ||
+    (initialMode === "quick" && (saved?.paused || savedAnswers > 0) && savedAnswers < questions.length);
+  const [step, setStep] = useState<Step>(initialPaused ? (resumeAfterSettings ? (aiConnected ? "question" : "needs-key") : "paused") : preview === "current" && savedAnswers >= questions.length ? "result" : directStart && (initialMode === "scratch" || initialMode === "manual") ? "path" : directStart && initialMode === "quick" && (language === "English" || language === "Spanish") ? "intro" : "choose");
   const [mode, setMode] = useState<Mode>(preview === "unfinished" ? "quick" : initialMode);
-  const [skill, setSkill] = useState<Skill>("Grammar");
-  const [question, setQuestion] = useState(preview === "unfinished" ? Math.min(saved?.results?.Grammar?.answered ?? 0, bank.Grammar.length - 1) : 0);
+  const [question, setQuestion] = useState(initialPaused ? Math.min(savedAnswers, questions.length - 1) : 0);
   const [answer, setAnswer] = useState("");
-  const [results, setResults] = useState<Partial<Record<Skill, {
-    answered: number;
-    correct: number;
-  }>>>(saved?.results ?? {});
-  const [level, setLevel] = useState("A1");
-  const [history, setHistory] = useState<{
-    skill: Skill;
-    date: string;
-    correct: number;
-  }[]>(saved?.history ?? []);
+  const [results, setResults] = useState<Partial<Record<Skill, SkillResult>>>(initialResults);
+  const [isPaused, setIsPaused] = useState(Boolean(initialPaused || saved?.paused));
+  const [level, setLevel] = useState(profile?.level || "A1");
+  const [history, setHistory] = useState<SavedAssessment["history"]>(saved?.history ?? []);
   const [showHistory, setShowHistory] = useState(false);
+  const headingRef = useRef<HTMLHeadingElement>(null);
+
   useEffect(() => {
-    localStorage.setItem(storageKey, JSON.stringify({
-      results,
-      history
-    }));
-  }, [storageKey, results, history]);
-  const activeSkills: Skill[] = mode === "quick" ? ["Grammar"] : mode === "skill" ? [skill] : ["Grammar", "Vocabulary", "Reading", "Listening", "Writing", "Speaking", "Pronunciation"];
-  const completed = activeSkills.filter(s => results[s]?.answered === bank[s].length);
-  const current = bank[skill][question];
-  const isChoice = !!current?.options;
-  const start = () => {
-    const previous = results[skill];
-    if (previous?.answered === bank[skill].length) {
-      const next = {
-        ...results
-      };
-      delete next[skill];
-      setResults(next);
-      setQuestion(0);
-    } else {
-      setQuestion(previous?.answered ?? 0);
-    }
-    setAnswer("");
-    setStep("question");
-  };
-  const submit = (skip = false) => {
-    const q = bank[skill][question];
-    const old = results[skill] ?? {
-      answered: 0,
-      correct: 0
-    };
-    const next = {
-      answered: old.answered + 1,
-      correct: old.correct + (!skip && q.expected && answer.trim().toLowerCase() === q.expected.toLowerCase() ? 1 : 0)
-    };
-    setResults({
-      ...results,
-      [skill]: next
-    });
-    setAnswer("");
-    if (question + 1 < bank[skill].length) {
-      setQuestion(question + 1);
+    initialStorage.storage.setItem(initialStorage.key, JSON.stringify({ results, history, paused: isPaused }));
+  }, [initialStorage, results, history, isPaused]);
+
+  useEffect(() => {
+    headingRef.current?.focus();
+  }, [step, question]);
+  useEffect(() => { if (resumeAfterSettings) onConsumeResume(); }, [resumeAfterSettings, onConsumeResume]);
+
+  const result = results.Grammar;
+  const answered = result?.answered ?? 0;
+  const complete = answered >= questions.length;
+  const insufficient = complete && (result?.skipped ?? 0) >= answered;
+  const current = questions[question];
+  const quickAvailable = language === "English" || language === "Spanish";
+
+  const startOrResume = () => {
+    if (complete) {
+      setStep("result");
       return;
     }
-    setHistory(v => [{
-      skill,
-      date: "Today",
-      correct: next.correct
-    }, ...v]);
+    setQuestion(Math.min(answered, questions.length - 1));
+    setAnswer("");
+    setIsPaused(true);
+    setStep(preview === "missing-ai" && !aiConnected && answered > 0 ? "needs-key" : "question");
+  };
+
+  const submit = (skip = false) => {
+    const old = result ?? { answered: 0, correct: 0, skipped: 0 };
+    const next: SkillResult = {
+      answered: old.answered + 1,
+      correct: old.correct + (!skip && current.expected && answer.trim().toLowerCase() === current.expected.toLowerCase() ? 1 : 0),
+      skipped: (old.skipped ?? 0) + (skip ? 1 : 0)
+    };
+    setResults({ ...results, Grammar: next });
+    setAnswer("");
+    if (question + 1 < questions.length) {
+      setQuestion(question + 1);
+      if (preview === "missing-ai" && !aiConnected) setStep("needs-key");
+      return;
+    }
+    setIsPaused(false);
+    setHistory(previous => [{ skill: "Grammar", date: "Today", correct: next.correct }, ...(previous ?? [])]);
     setStep("result");
   };
-  const chooseSkill = (next: Skill) => {
-    setSkill(next);
-    const previous = results[next];
-    if (previous?.answered === bank[next].length) {
-      const updated = {
-        ...results
-      };
-      delete updated[next];
-      setResults(updated);
-      setQuestion(0);
-    } else {
-      setQuestion(previous?.answered ?? 0);
-    }
-    setAnswer("");
-    setStep("question");
+
+  const chooseStartingPoint = () => {
+    setMode("manual");
+    setStep("choose");
   };
-  if (step === "choose") return <div className="max-w-[980px] space-y-5"><div><h2 className="text-[21px] font-semibold">Find your starting point</h2><p className={`mt-1 text-[13px] ${muted}`}>Assessment gives preliminary evidence and suspected gaps. It is not a certified exam or proof of mastery.</p></div><div className="grid gap-3 md:grid-cols-2">{([["quick", "Quick assessment", "Grammar screening · English and Spanish"], ["full", "Full assessment", "Planned · independent skill sections"], ["skill", "Skill assessment", "Planned · individual skill assessment"], ["manual", "Manual starting point", "Choose an approximate level yourself"], ["scratch", "Start from scratch", "Begin with the fundamentals, no assessment"]] as const).map(([id, title, desc]) => <button key={id} disabled={(id === "full" || id === "skill") || (id === "quick" && language !== "English" && language !== "Spanish")} className={`${card} min-h-[104px] p-4 text-left disabled:cursor-not-allowed disabled:opacity-50 ${mode === id ? "border-[#333] ring-1 ring-[#333]" : "hover:bg-[#fafaf9]"}`} onClick={() => setMode(id)}><span className="flex items-center justify-between gap-3"><b className="text-[14px]">{title}</b><span className={`text-[10px] ${id === "quick" ? "text-[#24833b]" : "text-[#777773]"}`}>{id === "quick" ? (language === "English" || language === "Spanish" ? "Grammar available" : "Unavailable") : id === "full" || id === "skill" ? "Unavailable" : "Available"}</span></span><span className={`mt-2 block text-[12px] ${muted}`}>{desc}</span></button>)}</div>{mode === "skill" && <label className="block text-[12px]">Choose a skill<select value={skill} onChange={e => setSkill(e.target.value as Skill)} className="ml-2 rounded-md border border-[#ddd] p-2">{skills.map(s => <option key={s}>{s}</option>)}</select></label>}{mode === "manual" && <label className="block text-[12px]">Approximate level<select value={level} onChange={e => setLevel(e.target.value)} className="ml-2 rounded-md border border-[#ddd] p-2">{["A1", "A2", "B1", "B2", "C1", "C2"].map(s => <option key={s}>{s}</option>)}</select></label>}<div className="flex flex-wrap items-center gap-3"><button className={button} onClick={() => {
-        if (mode === "manual" || mode === "scratch") setStep("path");else setStep("intro");
-      }}>Continue</button><span className={`text-[11px] ${muted}`}>You can start learning without an assessment.</span></div><div className="rounded-lg bg-[#f2f2f2] p-4 text-[12px]"><b>Product capability:</b> the current backend verifies Quick grammar for English and Spanish. Full, Skill and other skills remain unavailable in this prototype until verified end to end. The questions shown here are sample interactions, not backend results.</div>{history.length > 0 && <button className="text-[12px] underline" onClick={() => setShowHistory(!showHistory)}>{showHistory ? "Hide" : "View"} assessment history</button>}{showHistory && <div className={`${card} p-4 text-[12px]`}>{history.map((h, i) => <p key={i} className="border-b border-[#eee] py-2">{h.date} · {h.skill} · sample {h.correct}/{bank[h.skill].length} responses matched{history.slice(i + 1).find(previous => previous.skill === h.skill) && <span className="ml-2 font-semibold text-[#24833b]">({h.correct - history.slice(i + 1).find(previous => previous.skill === h.skill)!.correct >= 0 ? "+" : ""}{h.correct - history.slice(i + 1).find(previous => previous.skill === h.skill)!.correct} vs previous)</span>}</p>)}</div>}</div>;
-  if (step === "path") return <div className={`${card} max-w-[720px] p-6`}><h2 className="text-[21px] font-semibold">Create your {language} learning path</h2><p className={`mt-2 text-[13px] ${muted}`}>{mode === "scratch" ? "Start with fundamentals." : mode === "manual" ? `Use your self-reported ${level} starting point.` : "Use the collected assessment evidence and keep unassessed skills unknown."}</p><div className="mt-5 rounded-lg bg-[#f4f4f3] p-4 text-[12px]">Goals: everyday communication · Routine: 3 hours per week · Explanations: English</div><div className="mt-5 flex gap-2"><button className={button} onClick={() => {
-        onPathCreated();
-        go("Learning Path");
-      }}>Preview learning path</button><button className={secondary} onClick={() => setStep(mode === "manual" || mode === "scratch" ? "choose" : "result")}>Back</button></div><p className={`mt-4 text-[11px] ${muted}`}>Design preview: this action changes the prototype state only.</p></div>;
-  if (step === "intro") return <div className="max-w-[760px] space-y-4"><button className={secondary} onClick={() => setStep("choose")}>Back to choices</button><section className={card}><div className="border-b border-[#eee] p-5"><p className={`text-[12px] ${muted}`}>{language} · AI Teacher</p><h2 className="mt-1 text-[21px] font-semibold">{mode === "quick" ? "Quick assessment" : mode === "full" ? "Full assessment" : `${skill} assessment`}</h2></div><div className="space-y-4 p-5"><p className={`text-[13px] ${muted}`}>{mode === "full" ? "Complete skill sections independently. Pause now and resume later; each completed section has separate evidence." : mode === "skill" ? "Repeat this skill assessment later to compare results. Earlier learning history stays intact." : "A short grammar screening. Questions and answers here are sample content; the application generates real questions through its assessment backend."}</p><div className="grid gap-3 sm:grid-cols-3">{[["Coverage", activeSkills.join(", ")], ["Progress", "Sample progress in this browser"], ["Result", "Preliminary evidence"]].map(([a, b]) => <div key={a} className="rounded-md bg-[#f3f3f1] p-3"><p className={`text-[11px] ${muted}`}>{a}</p><b className="text-[12px]">{b}</b></div>)}</div>{mode === "full" || mode === "quick" ? <div><h3 className="text-[13px] font-semibold">Skill sections</h3><div className="mt-2 grid gap-2 sm:grid-cols-2">{activeSkills.map(s => <button key={s} disabled={!available.includes(s)} className="flex items-center justify-between rounded-md border border-[#e6e6e3] p-3 text-left text-[12px] disabled:opacity-50" onClick={() => chooseSkill(s)}><span>{s}</span><span className={muted}>{results[s]?.answered === bank[s].length ? "Completed" : results[s]?.answered ? "Resume section" : available.includes(s) ? "Start section" : "Audio capability planned"}</span></button>)}</div></div> : available.includes(skill) ? <button className={button} onClick={start}>Start {skill} section</button> : <p className="rounded-md bg-[#fff8e9] p-3 text-[12px]">{skill} requires audio capture or audio evaluation. This section stays unassessed until those capabilities are supported.</p>}{completed.length > 0 && <button className={secondary} onClick={() => setStep("result")}>View partial result</button>}</div></section></div>;
-  if (step === "paused") return <section className={`${card} max-w-[680px] space-y-4 p-6`}><Pause size={22} /><h2 className="text-[20px] font-semibold">Assessment paused</h2><p className={`text-[13px] ${muted}`}>{results[skill]?.answered ? `You can resume the sample ${skill.toLowerCase()} section from question ${question + 1}.` : `This is a design-only paused ${skill.toLowerCase()} screening. No sample answers are saved in this browser yet; resume from question 1.`} Full and Skill assessment remain unavailable.</p><div className="flex gap-2"><button className={button} onClick={() => setStep("question")}>Resume assessment</button><button className={secondary} onClick={() => setStep("intro")}>Back to sections</button></div></section>;
-  if (step === "question") return <div className="mx-auto max-w-[720px] space-y-4"><div className="flex items-center justify-between"><p className={`text-[12px] ${muted}`}>{mode === "quick" ? "Quick" : mode === "full" ? "Full" : "Skill"} assessment · {skill}</p><button className={secondary} onClick={() => setStep("paused")}>Save and exit</button></div><section className={`${card} space-y-5 p-6`}><div className="flex justify-between"><p className={`text-[12px] ${muted}`}>Question {question + 1} of {bank[skill].length}</p><span className={`text-[11px] ${muted}`}>{current.kind}</span></div>{current.context && <p className="rounded-md bg-[#f5f5f4] p-4 text-[13px] leading-relaxed">{current.context}</p>}<h2 className="text-[20px] font-semibold">{current.prompt}</h2>{isChoice ? <fieldset className="space-y-2"><legend className="sr-only">Choose an answer</legend>{current.options!.map(o => <label key={o} className={`flex cursor-pointer items-center gap-3 rounded-lg border p-3.5 text-[13px] ${answer === o ? "border-[#333] bg-[#f4f4f2]" : "border-[#e7e7e5]"}`}><input type="radio" name="answer" checked={answer === o} onChange={() => setAnswer(o)} />{o}</label>)}</fieldset> : <label className="block text-[12px]">Your answer<textarea value={answer} onChange={e => setAnswer(e.target.value)} className="mt-1 min-h-20 w-full rounded-md border border-[#ddd] p-3 text-[13px]" placeholder="Write your answer" /></label>}<div className="flex justify-between"><button className={secondary} onClick={() => submit(true)}>I don't know</button><button className={button} disabled={!answer.trim()} onClick={() => submit()}>Continue</button></div><p className={`text-[11px] ${muted}`}>Correct answers stay hidden while an assessment is in progress. Sample responses are not sent to a backend.</p></section></div>;
-  return <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1.3fr)_300px]"><section className={`${card} p-6`}><Check className="text-[#24833b]" size={23} /><h2 className="mt-3 text-[22px] font-semibold">Assessment results</h2><p className={`mt-1 text-[12px] ${muted}`}>{language} · {mode === "quick" ? "Quick" : mode === "full" ? "Full" : "Skill"} assessment · design simulation</p><div className="mt-5 rounded-lg bg-[#f3f3f1] p-4"><p className={`text-[11px] ${muted}`}>Recommended starting point</p><b className="text-[22px]">{mode === "skill" ? "Keep current path" : "A2 · preliminary"}</b><p className={`mt-1 text-[12px] ${muted}`}>This is illustrative, not a certified CEFR result. Unassessed skills have no estimate.</p></div><h3 className="mt-6 font-semibold">Skill sections</h3><div className="mt-2 divide-y divide-[#eee]">{activeSkills.map(s => <div key={s} className="flex items-center justify-between py-3 text-[12px]"><span>{s}</span><span className={muted}>{results[s]?.answered === bank[s].length ? `${results[s]!.answered} sample answers · section complete` : results[s]?.answered ? `${results[s]!.answered} sample answers · in progress` : "Not assessed"}</span></div>)}</div><h3 className="mt-5 font-semibold">Knowledge gaps</h3><p className={`mt-2 text-[12px] ${muted}`}>Past tense forms and contextual vocabulary are sample focus areas. An actual engine must derive gaps from validated evidence.</p><div className="mt-6 flex flex-wrap gap-2"><button className={button} onClick={() => setStep("path")}>Continue to learning path</button><button className={secondary} onClick={() => setStep("intro")}>Complete another section</button><button className={secondary} onClick={() => {
-          setResults({});
-          setQuestion(0);
-          setStep("intro");
-        }}><RotateCcw size={13} />Repeat assessment</button></div></section><aside className="space-y-5"><section className={`${card} p-5`}><h2 className="font-semibold">What this means</h2><p className={`mt-2 text-[12px] ${muted}`}>A short assessment creates provisional evidence. Mastery requires repeated performance over time.</p><button className="mt-3 text-[12px] underline" onClick={() => go("Knowledge Base")}>Explore Knowledge Base</button></section><section className={`${card} p-5`}><h2 className="font-semibold">Next assessments</h2><p className={`mt-2 text-[12px] ${muted}`}>Individual skill and full assessments are planned. Listening, speaking and pronunciation remain unassessed without audio support.</p><button className={`${secondary} mt-4`} disabled title="Skill assessment is not available yet">Skill assessment unavailable</button></section></aside></div>;
+
+  if (step === "choose" && preview === "current" && !savedAnswers && !isPaused) return (
+    <section className={`${card} max-w-[720px] p-5 sm:p-6`}>
+      <h2 ref={headingRef} tabIndex={-1} className={`text-[21px] font-semibold ${headingFocus}`}>Assessments</h2>
+      <p className={`mt-2 text-[13px] leading-relaxed ${muted}`}>This language already has an active learning path.</p>
+      <button className={`${button} mt-5`} onClick={() => go("Learning Path")}>Open learning path</button>
+    </section>
+  );
+
+  if (step === "choose") return (
+    <div className="max-w-[980px] space-y-5">
+      <div>
+        <h2 ref={headingRef} tabIndex={-1} className={`text-[21px] font-semibold ${headingFocus}`}>Find your starting point</h2>
+        <p className={`mt-1 text-[13px] leading-relaxed ${muted}`}>Choose a short grammar check or start without an assessment.</p>
+      </div>
+      <div className="grid gap-3 md:grid-cols-2">
+        {([
+          ["quick", "Quick assessment", "Grammar screening · English and Spanish"],
+          ["full", "Full assessment", "Planned · independent skill sections"],
+          ["skill", "Skill assessment", "Planned · individual skill assessment"],
+          ["manual", "Manual starting point", "Choose an approximate level yourself"],
+          ["scratch", "Start from scratch", "Begin at A1 without an assessment"]
+        ] as const).map(([id, title, description]) => (
+          <button
+            key={id}
+            type="button"
+            disabled={id === "full" || id === "skill" || (id === "quick" && !quickAvailable)}
+            aria-pressed={mode === id}
+            className={`${card} min-h-[104px] p-4 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#292929] disabled:cursor-not-allowed disabled:opacity-50 ${mode === id ? "border-[#333] ring-1 ring-[#333]" : "hover:bg-[#fafaf9]"}`}
+            onClick={() => setMode(id)}
+          >
+            <span className="flex items-center justify-between gap-3">
+              <b className="text-[14px]">{title}</b>
+              <span className="text-right text-[12px] text-[#666661]">{id === "quick" ? (quickAvailable ? "Available" : "Unavailable") : id === "full" || id === "skill" ? "Unavailable" : "Available"}</span>
+            </span>
+            <span className={`mt-2 block text-[13px] ${muted}`}>{description}</span>
+          </button>
+        ))}
+      </div>
+      {mode === "manual" && <label className="block text-[13px]">Approximate level
+        <select value={level} onChange={event => setLevel(event.target.value)} className="ml-2 min-h-10 rounded-md border border-[#aaa] bg-white p-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#292929]">
+          {["A1", "A2", "B1", "B2", "C1", "C2"].map(option => <option key={option}>{option}</option>)}
+        </select>
+      </label>}
+      <div className="flex flex-wrap items-center gap-3">
+        <button className={button} disabled={(mode === "quick" && !quickAvailable) || mode === "full" || mode === "skill"} onClick={() => setStep(mode === "manual" || mode === "scratch" ? "path" : "intro")}>Continue</button>
+        <span className={`text-[13px] ${muted}`}>You can start learning without an assessment.</span>
+      </div>
+      <div className="rounded-lg bg-[#f2f2f2] p-4 text-[13px] leading-relaxed">Quick assessment checks grammar for English and Spanish. Questions and results shown here are sample content.</div>
+      {(history?.length ?? 0) > 0 && <button className={`${secondary}`} aria-expanded={showHistory} onClick={() => setShowHistory(!showHistory)}>{showHistory ? "Hide" : "View"} assessment history</button>}
+      {showHistory && <div className={`${card} p-4 text-[13px]`}>{history?.map((item, index) => <p key={index} className="border-b border-[#eee] py-2">{item.date} · {item.skill} · sample result</p>)}</div>}
+    </div>
+  );
+
+  if (step === "path") return (
+    <section className={`${card} max-w-[720px] p-5 sm:p-6`}>
+      <h2 ref={headingRef} tabIndex={-1} className={`text-[21px] font-semibold ${headingFocus}`}>Create your {language} learning path</h2>
+      <p className={`mt-2 text-[13px] leading-relaxed ${muted}`}>
+        {mode === "scratch" ? "Start at A1 without an assessment." : mode === "manual" ? `Use ${level} as your self-reported starting point.` : "Your grammar answers will help shape your learning path. Other skills have not been assessed."}
+      </p>
+      {profile && <p className={`mt-4 rounded-lg bg-[#f4f4f3] p-4 text-[13px] leading-relaxed ${muted}`}>Explanations: {profile.explanation} · Weekly target: {profile.weekly} · Session: {profile.duration}{profile.goals.length ? ` · Goals: ${profile.goals.join(", ")}` : ""}{profile.priorities.length ? ` · Priority skills: ${profile.priorities.join(", ")}` : ""}</p>}
+      {isPaused && <p className="mt-4 rounded-lg bg-[#f4f4f3] p-4 text-[13px] leading-relaxed">Your assessment remains paused. You can resume it later from Assessments.</p>}
+      <div className="mt-5 flex flex-wrap gap-2">
+        <button className={button} onClick={() => { onPathCreated(mode === "manual" || mode === "scratch" ? mode : "quick", mode === "manual" ? level : mode === "scratch" ? "A1" : null); go("Learning Path"); }}>Create learning path</button>
+        <button className={secondary} onClick={() => setStep(mode === "manual" || mode === "scratch" ? "choose" : "result")}>Back</button>
+      </div>
+    </section>
+  );
+
+  if (step === "needs-key") return (
+    <section className={`${card} max-w-[720px] p-5 sm:p-6`}>
+      <p className={`text-[12px] ${muted}`}>Quick grammar assessment · {language}</p>
+      <h2 ref={headingRef} tabIndex={-1} className={`mt-2 text-[21px] font-semibold ${headingFocus}`}>Additional questions need an AI provider</h2>
+      <p className={`mt-2 text-[13px] leading-relaxed ${muted}`}>Your submitted response is saved. This sample needs an AI provider to prepare the next question when the available set runs out.</p>
+      <div className="mt-5 flex flex-wrap gap-2"><button className={button} onClick={onOpenSettings}>Open Settings</button><button className={secondary} onClick={() => setStep("paused")}>Save and exit</button></div>
+    </section>
+  );
+
+  if (step === "intro") return (
+    <div className="max-w-[760px] space-y-4">
+      <button className={secondary} onClick={() => setStep("choose")}>Back to choices</button>
+      <section className={card}>
+        <div className="border-b border-[#eee] p-5">
+          <p className={`text-[13px] ${muted}`}>{language} · Sample questions</p>
+          <h2 ref={headingRef} tabIndex={-1} className={`mt-1 text-[21px] font-semibold ${headingFocus}`}>Quick grammar assessment</h2>
+        </div>
+        <div className="space-y-5 p-5">
+          <p className={`text-[13px] leading-relaxed ${muted}`}>A short grammar check to help choose a starting point. You can pause and return later.</p>
+          <div className="grid gap-3 sm:grid-cols-3">
+            {[["Assessed", "Grammar"], ["Other skills", "Not assessed"], ["Result", "Preliminary"]].map(([label, value]) => <div key={label} className="rounded-md bg-[#f3f3f1] p-3"><p className={`text-[12px] ${muted}`}>{label}</p><b className="text-[13px]">{value}</b></div>)}
+          </div>
+          <div className="rounded-lg border border-[#e6e6e3] p-4">
+            <div className="flex flex-wrap items-center justify-between gap-2"><h3 className="text-[14px] font-semibold">Grammar</h3><span className={`text-[13px] ${muted}`}>{complete ? (insufficient ? "Not enough information" : "Completed") : isPaused || answered ? "In progress" : "Not started"}</span></div>
+            <button className={`${button} mt-4`} onClick={startOrResume}>{complete ? "View result" : isPaused || answered ? "Resume assessment" : "Start assessment"}</button>
+          </div>
+        </div>
+      </section>
+    </div>
+  );
+
+  if (step === "paused") return (
+    <section className={`${card} max-w-[680px] space-y-4 p-5 sm:p-6`}>
+      <Pause size={22} aria-hidden="true" />
+      <div><p className={`text-[12px] ${muted}`}>{language} · Sample assessment</p><h2 ref={headingRef} tabIndex={-1} className={`mt-1 text-[20px] font-semibold ${headingFocus}`}>Assessment paused</h2></div>
+      <p className={`text-[13px] leading-relaxed ${muted}`}>{answered ? "Your progress is saved. Resume when you’re ready." : "No answers submitted yet. You can resume when you’re ready."}</p>
+      <div className="flex flex-wrap gap-2">
+        <button className={button} onClick={startOrResume}>Resume assessment</button>
+        {answered > 0 && <button className={secondary} onClick={() => setStep("result")}>View progress so far</button>}
+        <button className={secondary} onClick={chooseStartingPoint}>Choose a starting point</button>
+      </div>
+    </section>
+  );
+
+  if (step === "question") return (
+    <div className="mx-auto max-w-[720px] space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <p className={`text-[13px] ${muted}`}>Quick grammar assessment · {language}</p>
+        <button className={secondary} onClick={() => { setIsPaused(true); setAnswer(""); setStep("paused"); }}>Save and exit</button>
+      </div>
+      <section className={`${card} space-y-5 p-5 sm:p-6`}>
+        <div className="flex flex-wrap justify-between gap-2"><p className={`text-[13px] ${muted}`}>Question {question + 1} of {questions.length}</p><span className={`text-[12px] ${muted}`}>Sample question</span></div>
+        {current.context && <p className="rounded-md bg-[#f5f5f4] p-4 text-[13px] leading-relaxed">{current.context}</p>}
+        <h2 ref={headingRef} tabIndex={-1} className={`text-[20px] font-semibold ${headingFocus}`}>{current.prompt}</h2>
+        {current.options ? <fieldset className="space-y-2"><legend className="mb-2 text-[13px] font-medium">Choose an answer</legend>{current.options.map(option => (
+          <label key={option} className={`flex min-h-11 cursor-pointer items-center gap-3 rounded-lg border p-3.5 text-[13px] focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-[#292929] ${answer === option ? "border-[#333] bg-[#f4f4f2]" : "border-[#d4d4d2]"}`}>
+            <input type="radio" name="answer" checked={answer === option} onChange={() => setAnswer(option)} />{option}
+          </label>
+        ))}</fieldset> : <label className="block text-[13px]">Your answer<textarea value={answer} onChange={event => setAnswer(event.target.value)} className="mt-1 min-h-20 w-full rounded-md border border-[#aaa] p-3 text-[13px] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#292929]" placeholder="Write your answer" /></label>}
+        <div className="flex flex-wrap justify-between gap-2"><button className={secondary} onClick={() => submit(true)}>I don't know</button><button className={button} disabled={!answer.trim()} onClick={() => submit()}>Continue</button></div>
+        <p className={`text-[12px] leading-relaxed ${muted}`}>Your submitted answers are saved. The questions in this preview are examples.</p>
+      </section>
+    </div>
+  );
+
+  const partial = !complete;
+  return (
+    <div className="grid max-w-[1050px] items-start gap-5 lg:grid-cols-[minmax(0,1fr)_290px]">
+      <section className={`${card} p-5 sm:p-6`}>
+        {partial || insufficient ? <Pause size={23} aria-hidden="true" /> : <Check className="text-[#24833b]" size={23} aria-hidden="true" />}
+        <p className={`mt-3 text-[12px] ${muted}`}>{language} · Sample result</p>
+        <h2 ref={headingRef} tabIndex={-1} className={`mt-1 text-[22px] font-semibold ${headingFocus}`}>{partial ? "Assessment in progress" : insufficient ? "Not enough information yet" : "Grammar screening complete"}</h2>
+        <p className={`mt-2 text-[13px] leading-relaxed ${muted}`}>
+          {partial ? "Your assessment is paused. There isn’t enough information for a starting point yet." : insufficient ? "There isn’t enough information to suggest a starting point. You can choose one yourself." : "This is a preliminary grammar check. It does not certify a level or demonstrate mastery."}
+        </p>
+        <div className="mt-5 rounded-lg bg-[#f3f3f1] p-4">
+          <p className={`text-[12px] ${muted}`}>Starting point</p>
+          <p className="mt-1 text-[15px] font-semibold">{partial || insufficient ? "Not enough information" : "Not shown in this sample"}</p>
+          {!partial && !insufficient && <p className={`mt-1 text-[13px] leading-relaxed ${muted}`}>A real result may suggest a starting point when there is enough evidence.</p>}
+        </div>
+        <div className="mt-5 flex flex-wrap gap-2">
+          {partial ? <><button className={button} onClick={startOrResume}>Resume assessment</button><button className={secondary} onClick={chooseStartingPoint}>Choose a starting point</button></> : insufficient ? <><button className={button} onClick={chooseStartingPoint}>Choose a starting point</button><button className={secondary} onClick={() => setStep("choose")}>Back to Assessments</button></> : <><button className={button} onClick={() => setStep("path")}>Continue to learning path</button><button className={secondary} onClick={() => setStep("choose")}>Back to Assessments</button></>}
+        </div>
+        <h3 className="mt-6 text-[14px] font-semibold">Assessment coverage</h3>
+        <div className="mt-2 flex flex-wrap items-center justify-between gap-2 border-b border-[#e6e6e3] py-3 text-[13px]"><span>Grammar</span><span className="font-medium">{partial ? "In progress" : insufficient ? "Not enough information" : "Completed"}</span></div>
+        <div className="py-3 text-[13px]"><p className="font-medium">Not assessed</p><p className={`mt-1 leading-relaxed ${muted}`}>Vocabulary, reading, listening, speaking, writing and pronunciation</p></div>
+      </section>
+      <aside className={`${card} p-5`}>
+        <h3 className="text-[14px] font-semibold">What this means</h3>
+        <p className={`mt-2 text-[13px] leading-relaxed ${muted}`}>This check covers grammar only. Your learning path can include skills that haven’t been assessed.</p>
+      </aside>
+    </div>
+  );
 }

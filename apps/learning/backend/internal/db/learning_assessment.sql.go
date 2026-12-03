@@ -64,6 +64,38 @@ func (q *Queries) FinishAssessment(ctx context.Context, arg FinishAssessmentPara
 	return i, err
 }
 
+const finishVocabularyAssessmentSection = `-- name: FinishVocabularyAssessmentSection :execrows
+UPDATE learning_assessment_sections
+SET status = $3, answered = $4, stop_reason = $5, result_snapshot = $6, completed_at = $7
+WHERE id = $1 AND test_id = $2 AND skill = 'vocabulary'
+`
+
+type FinishVocabularyAssessmentSectionParams struct {
+	ID             pgtype.UUID
+	TestID         pgtype.UUID
+	Status         string
+	Answered       int32
+	StopReason     pgtype.Text
+	ResultSnapshot []byte
+	CompletedAt    pgtype.Timestamptz
+}
+
+func (q *Queries) FinishVocabularyAssessmentSection(ctx context.Context, arg FinishVocabularyAssessmentSectionParams) (int64, error) {
+	result, err := q.db.Exec(ctx, finishVocabularyAssessmentSection,
+		arg.ID,
+		arg.TestID,
+		arg.Status,
+		arg.Answered,
+		arg.StopReason,
+		arg.ResultSnapshot,
+		arg.CompletedAt,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const getAssessmentSection = `-- name: GetAssessmentSection :one
 SELECT s.id, s.skill, s.position, s.status, s.policy_snapshot, s.blueprint_snapshot,
        s.current_band, s.current_batch, s.answered, s.stop_reason, s.result_snapshot
@@ -304,6 +336,52 @@ func (q *Queries) InsertAssessmentQuestion(ctx context.Context, arg InsertAssess
 	return err
 }
 
+const insertVocabularyAssessmentSection = `-- name: InsertVocabularyAssessmentSection :exec
+INSERT INTO learning_assessment_sections (
+    id, test_id, skill, position, status, blueprint_version, policy_snapshot,
+    blueprint_snapshot, current_band, created_at
+) VALUES ($1, $2, 'vocabulary', 0, 'created', $3, $4, $5, $6, $7)
+`
+
+type InsertVocabularyAssessmentSectionParams struct {
+	ID                pgtype.UUID
+	TestID            pgtype.UUID
+	BlueprintVersion  pgtype.Text
+	PolicySnapshot    []byte
+	BlueprintSnapshot []byte
+	CurrentBand       string
+	CreatedAt         pgtype.Timestamptz
+}
+
+func (q *Queries) InsertVocabularyAssessmentSection(ctx context.Context, arg InsertVocabularyAssessmentSectionParams) error {
+	_, err := q.db.Exec(ctx, insertVocabularyAssessmentSection,
+		arg.ID,
+		arg.TestID,
+		arg.BlueprintVersion,
+		arg.PolicySnapshot,
+		arg.BlueprintSnapshot,
+		arg.CurrentBand,
+		arg.CreatedAt,
+	)
+	return err
+}
+
+const linkVocabularyAssessmentQuestion = `-- name: LinkVocabularyAssessmentQuestion :exec
+INSERT INTO learning_assessment_section_questions (test_id, question_key, skill, section_id)
+VALUES ($1, $2, 'vocabulary', $3)
+`
+
+type LinkVocabularyAssessmentQuestionParams struct {
+	TestID      pgtype.UUID
+	QuestionKey string
+	SectionID   pgtype.UUID
+}
+
+func (q *Queries) LinkVocabularyAssessmentQuestion(ctx context.Context, arg LinkVocabularyAssessmentQuestionParams) error {
+	_, err := q.db.Exec(ctx, linkVocabularyAssessmentQuestion, arg.TestID, arg.QuestionKey, arg.SectionID)
+	return err
+}
+
 const lockAssessment = `-- name: LockAssessment :one
 SELECT id, user_id, path_id, kind, language, translation_language, level, level_reached, passed, status, created_at, completed_at, assessment_profile_id, assessment_type, assessment_status, start_band, assessment_policy, assessment_explanation_language, assessment_batch, assessment_result, assessment_stop_reason FROM learning_path_tests WHERE id = $1 AND user_id = $2 AND assessment_type IS NOT NULL FOR UPDATE
 `
@@ -420,4 +498,34 @@ func (q *Queries) UpdateAssessmentState(ctx context.Context, arg UpdateAssessmen
 		&i.AssessmentStopReason,
 	)
 	return i, err
+}
+
+const updateVocabularyAssessmentSection = `-- name: UpdateVocabularyAssessmentSection :execrows
+UPDATE learning_assessment_sections
+SET status = $3, current_band = $4, current_batch = $5, answered = $6
+WHERE id = $1 AND test_id = $2 AND skill = 'vocabulary'
+`
+
+type UpdateVocabularyAssessmentSectionParams struct {
+	ID           pgtype.UUID
+	TestID       pgtype.UUID
+	Status       string
+	CurrentBand  string
+	CurrentBatch int32
+	Answered     int32
+}
+
+func (q *Queries) UpdateVocabularyAssessmentSection(ctx context.Context, arg UpdateVocabularyAssessmentSectionParams) (int64, error) {
+	result, err := q.db.Exec(ctx, updateVocabularyAssessmentSection,
+		arg.ID,
+		arg.TestID,
+		arg.Status,
+		arg.CurrentBand,
+		arg.CurrentBatch,
+		arg.Answered,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }

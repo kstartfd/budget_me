@@ -5,15 +5,15 @@ Statuses: `NOT_STARTED` · `IN_PROGRESS` · `BLOCKED` · `IMPLEMENTED` · `VERIF
 `VERIFIED` requires a row in section 3 (date, commit, command, result) — see
 `TESTING_STRATEGY.md` section 7. Plan and acceptance criteria: `IMPLEMENTATION_PLAN.md`.
 
-Last updated: **2026-11-27** · baseline commit `7e57245` + working tree · next: **vocabulary assessment foundations (P3-17)**, subject to P1 lexical content/identity; P0 hygiene paused
+Last updated: **2026-12-04** · baseline commit `094e29d` + P3-17/P1 changes · next: **review and extend lexical content, decide client gating and complete the vocabulary workflow**
 
 ## 1. Phase overview
 
 | Phase | Name | Status | Blocked by | Notes |
 | --- | --- | --- | --- | --- |
 | V1 | First vertical slice (D-024) | **VERIFIED in production (smoke)** | — | tasks V1-02..V1-10 verified (V-002 local gate, V-003 CI and deploy) |
-| P0 | Repository audit and baseline | **IMPLEMENTED** (docs), hygiene open | D-004, D-020 | docs written; baseline verified (V-001); D-005 resolved; P0-05..P0-11 not started |
-| P1 | Knowledge Base | NOT_STARTED | D-002, D-003, D-008, D-009, D-010, D-014, D-018, D-020 | |
+| P0 | Repository audit and baseline | **IMPLEMENTED** (docs), hygiene open | D-004, D-020 | docs written; baseline verified (V-001); D-005 resolved; assessment-specific P0-11 work in progress, other hygiene tasks open |
+| P1 | Knowledge Base | IN_PROGRESS | D-002, D-003, D-008, D-009, D-010, D-014, D-018, D-020 | Narrow persistent lexical identity/import foundation only (V-017); full P1 remains open |
 | P2 | Learner Profile | NOT_STARTED | P1, D-007, D-011 | |
 | P3 | Assessment Engine | IN_PROGRESS | Vocabulary/reading content and audio/rubric dependencies | Grammar-only [Quick Screening](QUICK_SCREENING.md) verified locally (V-004); D-035..D-037 expand target to three modes |
 | P4 | Learning Path Engine | NOT_STARTED | P1-P3, D-013, D-022 | |
@@ -55,15 +55,15 @@ Last updated: **2026-11-27** · baseline commit `7e57245` + working tree · next
 | P0-08 | Coverage report (non-gating) | NOT_STARTED | |
 | P0-09 | Production shape SQL report | NOT_STARTED | owner runs it (D-020) |
 | P0-10 | Owner answers D-001..D-005, D-020 | IN_PROGRESS | D-005 accepted; other open answers remain |
-| P0-11 | Frontend enum tolerance release | NOT_STARTED | R-07 |
+| P0-11 | Frontend enum tolerance release | IN_PROGRESS | Assessment test kinds, types, lifecycle statuses and question formats have a guarded fallback (V-021); other domains, deployed-client negotiation and rollout remain open (R-07). |
 
 ### P1 — Knowledge Base
 
 | Task | Description | Status |
 | --- | --- | --- |
 | P1-01 | Body JSON Schemas; generalise library field checks to all pairs | NOT_STARTED |
-| P1-02 | Extend `learning_knowledge_items` and add other `learning_knowledge_*` tables (preserve `kb_items` view) | NOT_STARTED |
-| P1-03 | `learningkb` package + idempotent importer | NOT_STARTED |
+| P1-02 | Extend `learning_knowledge_items` and add other `learning_knowledge_*` tables (preserve `kb_items` view) | IN_PROGRESS — 0040 adds only lexical identity/provenance; full model remains open (V-017/V-018) |
+| P1-03 | `learningkb` package + idempotent importer | IN_PROGRESS — draft en/ru lexeme seed only; general KB importer remains open (V-017/V-018) |
 | P1-04 | Import topics of all pairs (85/91) | NOT_STARTED |
 | P1-05 | Relations, categories, `authored` source | NOT_STARTED |
 | P1-06 | Read interface (embedded/DB) + `LEARNING_KB_READ` flag | NOT_STARTED |
@@ -99,7 +99,7 @@ Full Assessment or Skill Assessment is available.
 | Mode / skill capability | Status | Evidence / remaining work |
 | --- | --- | --- |
 | Quick / grammar (English, Spanish) | VERIFIED locally (V-015) | Shared section engine; onboarding to result/path, batch adaptation, evidence and resume |
-| Quick / vocabulary | NOT_STARTED | Independent lexical blueprint, keys and evaluator |
+| Quick / vocabulary | IN_PROGRESS (unavailable) | Internal lexical section and small en/ru A1 seed; persistent identities, backend-only attempts/evidence and a sanitized internal DTO exist, but reviewed content, public lifecycle and browser gate remain outstanding (V-016/V-017/V-019/V-020) |
 | Quick / reading | NOT_STARTED | Passage-linked blueprint and comprehension evaluator |
 | Quick / all three skills | NOT_STARTED | Multi-section orchestration and aggregate result |
 | Skill Assessment | NOT_STARTED | Section selection, repeatable runs and history/comparison |
@@ -117,7 +117,8 @@ P3-16 are verified locally; no additional mode or skill is available.
 | P3-14 Shared mode/skill blueprint | VERIFIED locally (V-008) | Versioned runtime registry, lifecycle validation, source/writer/evaluator interfaces wired into Quick, pure aggregation, grammar section result and capability API. |
 | P3-15 Independent section storage/results | VERIFIED locally (V-014) | Migration 0039, section policy/blueprint and result storage, question/answer/evidence attribution, old-writer bridge and guarded up/down/up. Independent multi-section orchestration remains P3-21. |
 | P3-16 Grammar section through shared engine | VERIFIED locally (V-015) | Uses the persisted policy and blueprint for target allocation, validation, evaluation, adaptation and result aggregation. Browser regression covers the grammar Quick journey. |
-| P3-17..P3-25 | NOT_STARTED | See the ordered dependencies in `IMPLEMENTATION_PLAN.md`. |
+| P3-17 Vocabulary section | IN_PROGRESS | Internal `SectionEngine` path, 12 source-linked lexical identities and 24 probes (V-016); migration 0040 and idempotent identity import (V-017); versioned attempt, question, answer/evidence and partial-result persistence on a disposable DB (V-019); sanitized internal response DTO and grammar blank-answer regression (V-020); assessment frontend fails safely on unrecognized values (V-021). A [design-only vocabulary preview](frontend/NAVIGATION_HANDOFF.md#assessment-design-handoff-for-p3-17) covers the intended interactions; the [public API contract](API_CONTRACTS.md#proposed-vocabulary-assessment-public-contract-p3-17) is proposed, not released. Linguistic review, A1–B2 breadth, product decisions, server/client release and rollback gating, public endpoints/UI and full journey still required. |
+| P3-18..P3-25 | NOT_STARTED | See the ordered dependencies in `IMPLEMENTATION_PLAN.md`. |
 
 | Task | Description | Status | Evidence / note |
 | --- | --- | --- | --- |
@@ -274,10 +275,33 @@ Every `VERIFIED` status points here. Add rows; never edit old ones.
 | V-013 | 2026-11-26 | working tree | Local version-controlled design preview and screenshot handoff | Isolated copy without `node_modules`/`dist`; `npm ci --offline`; `npm run build`; `npm run dev`; `CHROME_PATH=/usr/bin/google-chrome npm run capture`; `cmp` of 20 generated PNGs | Install/build/start/capture passed. All **20 screenshots byte-identical** to the checked-in set. No backend or hosted design service used. No product feature marked implemented. |
 | V-014 | 2026-11-27 | `7e57245` + working tree | P3-15 section storage | Fresh disposable PostgreSQL 16 app/account databases, `go run ./cmd/migrate up`, `go vet ./...`, `go test -count=1 ./...`; second fresh app/account pair, `go test -race -count=1 ./internal/learningpath/... ./migrations`; focused `go test -count=1 -run 'TestAssessmentSectionsMigrationAndOldWriter\|TestAssessmentSection\|TestQuickScreening' ./migrations ./internal/learningpath` | Passed locally. Migration 0039 up/down/up preserves legacy and new Quick snapshots, answers, outcomes and stable section IDs; tests cover an old transaction during migration, old prepared statements and writes after migration, partial/completed results, attribution, duplicate submissions, authorization, resume with changed server defaults, and rollback rejection for independent data. Two unrelated real-image OCR tests skipped: Tesseract was not installed. No UI change; browser not rerun. No production deployment or verification. |
 | V-015 | 2026-11-27 | `7e57245` + working tree | P3-16 grammar section and Quick browser journey | Fresh isolated PostgreSQL 16 app/account databases: `go run ./cmd/migrate up`, `go vet ./...`, `go test -count=1 ./...`; fresh second pair: `go test -race -count=1 ./internal/learningpath/... ./migrations`; focused `go test -count=1 -run TestAssessmentSectionsMigrationAndOldWriter ./migrations`; frontend `pnpm lint`, `pnpm exec tsc --noEmit`, `pnpm build`; `E2E_SESSION_FILE=<isolated test session> E2E_BACKEND_URL=<local test server> E2E_FRONTEND_PORT=3302 E2E_CHROMIUM_PATH=/usr/bin/google-chrome E2E_SCREENSHOT_DIR=/tmp pnpm exec playwright test e2e/learning.assessment.auth.spec.ts --project=chromium-auth` | Passed locally: backend, migration/legacy HTTP and race gates; frontend lint, types and build; Chromium **3 passed**, at 1440 × 900 and 390 × 844 plus capability/auth checks. The browser covered English onboarding, question answer/retry, leaving/returning, pause, reload, resume, skip, partial result and path creation; Spanish Quick starts and German is unavailable. English/Spanish versus other languages, repeated answers, unauthenticated and cross-user access, and old attempts are covered by browser and/or backend tests. Two unrelated real-image OCR tests skipped because Tesseract was absent. The browser used the curated question bank; a live AI-provider generation call and a fully completed assessment were not exercised there. Visual comparisons are documented in [design QA](../../apps/learning/frontend/design-qa.md). No production deployment or verification; migration 0039 remains unverified in production. |
+| V-016 | 2026-12-02 | `094e29d` + P3-17 working tree | Internal vocabulary foundation and grammar/legacy regression | In Docker `golang:1.25` with disposable PostgreSQL 16 app/account databases: `go run ./cmd/migrate up`; `go vet ./...`; `go test -count=1 ./...`; on a second fresh database pair, `go test -race -count=1 ./internal/learningpath/... ./migrations`; final targeted `go test -race -count=1 ./internal/learningpath/assessment ./internal/learningpath/curriculum`; with Tesseract installed in a disposable container, `go test -count=1 -run 'TestReadsARealPicture\|TestScanReadsARealPictureWhenTesseractIsInstalled' -v ./internal/ocr ./internal/learning`. In `libs/account`, `go vet ./...` and `go test -count=1 ./...`; in an isolated frontend copy with Node 22, `pnpm install --frozen-lockfile --ignore-scripts`, `pnpm lint`, `pnpm typecheck` | Passed. Forward migrations reached 0039; backend and race gates passed, including 0038/0039 preservation and old-writer tests and grammar Quick HTTP regression. The two OCR tests initially skipped without Tesseract passed in the separate run. Account and frontend CI gates passed. No new DB migration, public contract or UI; no 0037 rollback was run. Vocabulary content review and end-to-end release gate remain open, so P3-17 is **IN_PROGRESS**, not VERIFIED. |
+| V-017 | 2026-12-02 | `094e29d` + P3-17/P1 working tree | Persistent draft lexical identities and blue-green migration | Docker `golang:1.25`, isolated PostgreSQL 16 database pairs: `go run ./cmd/migrate up`; `go test -count=1 -run 'TestLexicon\|TestLexicalIdentitiesMigrationAndOldWriters' ./internal/learningkb ./migrations`; `go run ./cmd/lexicon-import -language en -explanation ru` twice; `go vet ./...`; `go test -count=1 ./...`; on a separate fresh pair, `go test -race -count=1 ./internal/learningkb ./internal/learningpath/... ./migrations`; sqlc `1.31.1 generate` for Learning backend only; with Tesseract installed in a disposable container, `go test -count=1 -run 'TestReadsARealPicture\|TestScanReadsARealPictureWhenTesseractIsInstalled' -v ./internal/ocr ./internal/learning` | Passed. Migration 0040 up/down/up was exercised only while lexical data was absent; rollback was rejected after lexical data and across a concurrent import. Old prepared writes and a prior grammar assessment/evidence survived. First import: 12 new; second: 0 new, 12 existing, with stable UUIDs; conflicting/invalid sources roll back atomically. Backend and race gates passed; both OCR tests initially skipped without Tesseract passed separately. No 0037 rollback, public capability or P3-17 release. The running local application/database was not migrated to 0040. |
+| V-018 | 2026-12-03 | `094e29d` + P3-17/P1 working tree | Recheck persistent identities and existing assessment compatibility | Docker `golang:1.25`, isolated PostgreSQL 16 database pairs: `go run ./cmd/migrate up`; `go run ./cmd/lexicon-import -language en -explanation ru`, `docker restart <scratch-postgres>`, the same import again, and the `psql` key/UUID digest query below before/after; `go vet ./...`; `go test -count=1 ./...`; on a separate fresh pair, `go test -race -count=1 ./internal/learningkb ./internal/learningpath/... ./migrations`; with Tesseract in a disposable container, `go test -count=1 -run 'TestReadsARealPicture\|TestScanReadsARealPictureWhenTesseractIsInstalled' -v ./internal/ocr ./internal/learning` | Passed. The first import created 12 identities; after the PostgreSQL restart the second found 12 existing and the sorted key/UUID digest was unchanged. Backend, old-writer/migration, grammar regression and race gates passed. Both OCR tests initially skipped without Tesseract passed separately. No 0037 rollback and no migration of the user's running local database; P3-17 remains **IN_PROGRESS**. |
+| V-019 | 2026-12-03 | `094e29d` + P3-17/P1 working tree | Internal vocabulary attempt persistence and grammar regression | Docker `golang:1.25` with disposable PostgreSQL 16 app/account databases: `go run ./cmd/migrate up`; `go test -count=1 -run TestVocabularyAttempt -v ./internal/learningpath/commands`; sqlc `1.31.1 generate` for Learning backend only; with Tesseract installed and a fresh DB pair, `go vet ./...`, `go test -count=1 ./...` and `go test -count=1 -run 'TestReadsARealPicture\|TestScanReadsARealPictureWhenTesseractIsInstalled' -v ./internal/ocr ./internal/learning`; on a second fresh pair, `go test -race -count=1 ./internal/learningkb ./internal/learningpath/... ./migrations`; `go test -count=1 -run 'TestQuickScreening\|TestAssessmentCapabilitiesAreScopedAndAccurate\|TestAssessmentSectionsMigrationAndOldWriter\|TestLexicalIdentitiesMigrationAndOldWriters' -v ./internal/learningpath ./migrations`; `git diff --check` | Passed on fresh databases. Internal tests cover imported UUIDs, bank/evaluator versions and question snapshots, pause and restart in a separate process, changed bank/key, identical and concurrent retry, atomic failure, foreign users, skip, insufficient evidence, adaptive exhaustion, same-profile grammar Quick and damaged/unknown snapshots. Both OCR tests passed with Tesseract. A repeated full run on the already-used scratch DB failed unrelated chat tests with 429 because a shared key's daily usage remained from the preceding run (existing P0-05); a fresh pair passed. No new migration, 0037 Down, public route or UI; the running local app/database was not used. Independent attempts are restricted to disposable DB experiments pending a release and rollback plan. P3-17 remains **IN_PROGRESS**. |
+| V-020 | 2026-12-03 | `094e29d` + P3-17/P1 working tree | Internal sanitized vocabulary DTO and grammar regression | Docker `golang:1.25` with disposable PostgreSQL 16 app/account databases: `go run ./cmd/migrate up`; `go test -count=1 -run 'TestVocabularyDTO\|TestVocabularyAttempt\|TestQuickScreeningBlankAnswerRemainsSkip\|TestAssessmentCapabilitiesAreScopedAndAccurate' ./internal/learningpath ./internal/learningpath/commands`; with Tesseract and a fresh DB pair, `go vet ./...`, `go test -count=1 ./...` and `go test -count=1 -run 'TestReadsARealPicture\|TestScanReadsARealPictureWhenTesseractIsInstalled' -v ./internal/ocr ./internal/learning`; with a separate fresh pair, `go test -race -count=1 ./internal/learningkb ./internal/learningpath/... ./migrations`; `git diff --check` | Passed. Tests cover saved pause/resume and terminal partial, skip/issued counters, sufficient and insufficient synthetic results, masking candidate/conflicting/inconsistent/invalid ranges at all levels, nested private-field leakage, opaque question IDs, corrupted issued content, grammar blank-answer retry and unchanged capability. A repeated targeted run temporarily failed because the disposable PostgreSQL container had stopped; it passed after restarting that container. Full, OCR and race gates passed on fresh pairs. No new migration, 0037 Down, public route or UI; P3-17 remains **IN_PROGRESS**. |
+| V-021 | 2026-12-03 | `094e29d` + working tree | P0-11 assessment compatibility and grammar UI regression | In `apps/learning/frontend`: `pnpm lint`; `pnpm typecheck`; Node 22.15.0 with `next dev --webpack` on port 3311; `E2E_FRONTEND_PORT=3311 E2E_BACKEND_URL=http://127.0.0.1:9 E2E_CHROMIUM_PATH='/Applications/Brave Browser.app/Contents/MacOS/Brave Browser' E2E_SCREENSHOT_DIR=/private/tmp /private/tmp/node-v22.15.0-darwin-arm64/bin/node node_modules/@playwright/test/cli.js test e2e/learning.assessment-compat.anon.spec.ts --project=chromium-anon --reporter=line`; the same Playwright command without `E2E_SCREENSHOT_DIR` and with `e2e/learning.overview.anon.spec.ts`. DESIGNER's preview checks and app comparison are in [design QA](../../apps/learning/frontend/design-qa.md#assessment-compatibility-fallback--2026-12-03). | Passed: lint and typecheck; **36 assessment contract/UI tests and 8 existing Overview tests** on intercepted synthetic API data. Desktop 1440 × 900 and Telegram-width 390 × 844 include unknown values, malformed data, historical grammar, pause/partial, blank/skip, retry, keyboard focus and localized mobile fallback. Actual Telegram and screen-reader sessions and a live backend journey were not run. The app-bundled Node could not load a macOS native module because of code signing; standalone Node 22 with Webpack was used. No database or public vocabulary capability changed. P0-11 and P3-17 remain **IN_PROGRESS**. |
+| V-022 | 2026-12-04 | `094e29d` + P3-17/P1 changes before push | Production pre-push CI gates | In a `golang:1.25` container with Tesseract and fresh isolated PostgreSQL 16 app/account databases: `go run ./cmd/migrate up`, `go vet ./...`, `go test -count=1 ./...` in `apps/learning/backend`; `go vet ./...`, `go test -count=1 ./...` in `libs/account` with a separate fresh DB pair. In `apps/learning/frontend`: `pnpm lint`, `pnpm typecheck`, `PATH=/private/tmp/node-v22.15.0-darwin-arm64/bin:$PATH NODE_OPTIONS=--max-old-space-size=768 NEXT_TELEMETRY_DISABLED=1 /private/tmp/node-v22.15.0-darwin-arm64/bin/node node_modules/next/dist/bin/next build --webpack`; `git diff --check`. | Passed. Forward migrations reached 0040; backend, migration/old-writer tests, account tests, frontend lint, types and production build passed. No 0037 Down was run. GitHub API confirmed the previous `094e29d` CI and Learning deploy succeeded; no subsequent Actions rollback was found. P3-17 vocabulary remains internal and unavailable; this local gate does not assert that the new revision has deployed. |
 
 For V-015, `go` was `/snap/go/current/bin/go` and `pnpm` was
 `/home/bist/.local/share/pnpm/bin/pnpm`; database and session values pointed only to
 the disposable local test environment and are intentionally omitted.
+
+For V-018, `psql -U ci -d app -Atc` ran this query before and after the
+scratch PostgreSQL restart and repeat import:
+
+```sql
+SELECT count(*) || ':' || md5(string_agg(key || ':' || id::text, ',' ORDER BY key))
+FROM learning_knowledge_items WHERE language = 'en' AND kind = 'lexeme';
+```
+
+V-004 is a historical report of a legacy-only scratch test, not evidence that
+0037 can be rolled back safely: its Down deletes assessment tests and assessment
+evidence. V-016 removes that rollback from the old test and does not execute it.
+[CI and deployment for `094e29d`](https://github.com/kstartfd/budget_me/actions/runs/46157476141)
+succeeded; the Learning deploy job was independently confirmed through the GitHub
+API on 2026-12-04. No new production smoke was performed. The earlier rows' “no
+production deploy” statements describe their historical local runs, not the later deploy.
 
 ## 4. Open issues and known limitations (running list)
 
@@ -286,9 +310,106 @@ the disposable local test environment and are intentionally omitted.
 | TD-03 | DB tests not re-runnable same day on one DB | 2026-11-25 |
 | TD-04 | Frontend: no unit runner; e2e outside CI | 2026-11-25 |
 | R-01 | Production data shape unknown | 2026-11-25 |
-| R-07 | Closed frontend enums block new enum values | 2026-11-25 |
+| R-07 | Closed frontend enums block new values in domains beyond the assessment slice; deployed older assessment clients still require server-side rollout protection | 2026-11-25 |
 
 ## 5. Session log (newest first)
+
+### 2026-12-04 — pre-push production gate
+
+- Rechecked the affected CI path filters, previous successful Learning deploy and
+  migration 0040, then ran the relevant account, backend and frontend gates on
+  isolated data (V-022). The vocabulary store and DTO remain unregistered and the
+  draft lexical importer is not invoked during deployment.
+- The requested production push is for the current P3-17/P1 and assessment
+  compatibility changes. P3-17 and P0-11 remain in progress, and the public
+  vocabulary workflow is not enabled by these changes.
+
+### 2026-12-03 — assessment compatibility (P0-11 / R-07)
+
+- The assessment schemas keep historical optional metadata and reject malformed
+  required data. Unknown non-empty test kinds, assessment types, lifecycle states
+  and question formats enter a non-operable fallback instead of a question, result
+  or plan. The same guard covers the setup and legacy test runner paths.
+- DESIGNER added and checked the [fallback handoff](frontend/NAVIGATION_HANDOFF.md#unsupported-assessment-fallback-p0-11--r-07).
+  The application offers only a read-only retry and a way back; it does not claim
+  a recently submitted answer was saved. See V-021 and the frontend QA notes.
+- P0-11 is still IN_PROGRESS: remaining enum domains, server capability/version
+  negotiation and protection for previously deployed/open/cached clients are not
+  implemented. Vocabulary stays unavailable and P3-17 is not complete.
+
+### 2026-12-03 — sanitized internal vocabulary DTO
+
+- Added a vocabulary-only response projection with explicit field types, opaque
+  question identifiers, lifecycle-specific actions and consistent masked ranges.
+  Raw store progress does not serialize the private result; issued content is checked
+  against its private snapshot before it is returned.
+- V-020 records DTO, persisted pause/partial, blank grammar answer, capabilities,
+  full backend and race checks. No vocabulary route is registered: reviewed content,
+  product decisions, frontend schema rollout and an end-to-end gate remain open.
+- `git diff --check` passed; a Python `json.loads` check also verified that the
+  synthetic API examples match the DTO's JSON fields and range/action invariants.
+
+### 2026-12-03 — proposed vocabulary public contract
+
+- Compared the proposal with DESIGNER's question, pause and terminal-result states.
+  The [proposed contract](API_CONTRACTS.md#proposed-vocabulary-assessment-public-contract-p3-17)
+  documents actions, counters, hidden keys, sufficiency, ranges, unassessed skills,
+  stop reasons, synthetic examples and unresolved product decisions.
+- Flagged the existing frontend's `quick_screening`-only schema and lexical item
+  keys containing the answer; the proposal requires gated rollout and a sanitized
+  vocabulary DTO while retaining the grammar contract. Documentation only; no new
+  endpoint, UI capability, schema or verification status is claimed.
+- Ran `git diff --check` and a Python `json.loads`/invariant check over the four JSON
+  examples (question, pause, insufficient result and range result): passed. No backend
+  or browser gate was rerun for this documentation-only proposal.
+
+### 2026-12-03 — internal vocabulary attempt persistence
+
+- Added a backend-only vocabulary attempt store using existing section, question,
+  answer and evidence tables and imported lexical UUIDs. Attempts retain a complete
+  private bank, policy/evaluator versions and issued question keys/order; answer and
+  evidence commit together. Skips, early finish and exhausted-bank results stay explicit.
+- Consulted DESIGNER: the intended screen contract distinguishes paused from terminal
+  partial, resumes at the first unanswered question and hides keys and correctness
+  during assessment. No learner-facing flow was changed.
+- V-019 records disposable-database, restart, race, grammar and compatibility gates.
+  The seed and thresholds still require review; public API/UI, supported content breadth,
+  rollout/rollback and an end-to-end learner journey remain open.
+
+### 2026-12-03 — recheck lexical identity foundation
+
+- Rechecked the existing uncommitted P1/P3-17 implementation without changing
+  its behavior. V-018 records the backend, migration and race gates and confirms
+  that all 12 draft lexical UUIDs survived a scratch PostgreSQL restart and re-import.
+- The running local application's database was not used for these tests; the
+  dictionary section remains unavailable and P3-17 remains in progress.
+- Separately, the canonical design preview now covers vocabulary interactions,
+  the newer Quick flow and Path build/retry states. The design-only checks and
+  screenshots are recorded in [frontend QA](../../apps/learning/frontend/design-qa.md);
+  they do not establish an application capability or complete the P3-17 gate.
+
+### 2026-12-02 — persistent lexical identity foundation
+
+- Added migration 0040, lexical source integrity, an immutable identity guard,
+  and an explicit transactional importer for the 12 draft en/ru senses. Existing
+  `kb_items` reads and writes keep their shape; no assessment user data is created.
+- V-017 records repeat/concurrent import, source conflict, preserved legacy
+  assessment/evidence, old-writer and guarded rollback tests. This is a narrow P1
+  foundation, not a released vocabulary assessment or a full KB importer.
+
+### 2026-12-02 — P3-17 vocabulary foundation
+
+- Added explicit, source-linked lexical sense keys for 12 English/Russian A1
+  words, plus an internal bank with recognition and recall tasks. Source/identity,
+  key, distractor, format and content checks reject mismatches; these checks do
+  not replace linguistic review or establish comprehensive accepted variants.
+- The shared section engine has an independent, uncalibrated vocabulary policy,
+  exposure protection, weighted signals, partial exhaustion and separate probe
+  counts. Synthetic multi-band observations are test fixtures only. No user
+  assessment, persistence, evidence or capability was added.
+- V-016 records the backend, migration/legacy and race gates. Removed the old
+  migration test's 0037 Down step because it deletes assessment data. The
+  owner-reported deployment of baseline `094e29d` is distinct from this local work.
 
 ### 2026-11-27 — P3-16 grammar section execution
 
@@ -299,8 +420,8 @@ the disposable local test environment and are intentionally omitted.
 - Verified locally as V-015, including the actual browser flow and a pre-0039
   attempt resumed through the migrated API. P3-17 follows, subject to P1 lexical
   content/identity. No production deployment or verification.
-- The live, untracked preview has three Path creation states beyond the nine in the
-  canonical frontend handoff; reconciliation is separate from this assessment slice.
+- At that time the separate preview had three Path creation states beyond the
+  canonical handoff; those states were later reconciled in the 2026-12-03 design pass.
 
 ### 2026-11-27 — P3-15 assessment section storage
 

@@ -1,12 +1,16 @@
 # Learnings project context
 
-Snapshot: **2026-11-27**, branch `main` at `7e57245`, **including uncommitted work**.
+Snapshot: **2026-12-04**, baseline `094e29d` plus the P3-17/P1 foundation and
+assessment frontend compatibility changes.
 This is a routing and status map for coding agents. For detailed design, follow the
 [learning documentation index](learning/README.md); for exact current API payloads,
 use the [canonical backend API reference](../apps/learning/backend/docs/learning-api.md).
-The committed V1 loop was verified in production; the Quick Screening and new
-frontend shown below are a working-tree state with a local verification record,
-not a verified production release ([status](learning/IMPLEMENTATION_STATUS.md)).
+The V1 loop was previously smoke-tested in production. Quick Screening, migrations
+0037–0039 and the new frontend are included in `094e29d`;
+its [CI and deploy run](https://github.com/kstartfd/budget_me/actions/runs/46157476141)
+succeeded; its status and Learning deploy job were independently confirmed on
+2026-12-04. No new production smoke was performed. The P3-17 vocabulary foundation
+has no public route and remains unavailable to users ([status](learning/IMPLEMENTATION_STATUS.md)).
 
 **Assessment scope update, 2026-11-26:** the target product has Quick
 (grammar/vocabulary/reading), Full (independent, resumable skill sections) and
@@ -14,8 +18,9 @@ repeatable Skill Assessment through one shared engine. Only the grammar Quick sl
 is operational. The shared blueprint/lifecycle and capability API slice P3-14 was
 verified locally in V-008. P3-15 adds persisted section storage and compatibility for
 old Quick attempts. P3-16 routes grammar through the section engine and has a local
-browser gate; see the [status ledger](learning/IMPLEMENTATION_STATUS.md) for the
-production boundary. See
+browser gate. P3-17 now has an internal, limited vocabulary section; reviewed
+content and the complete user journey remain open. See the
+[status ledger](learning/IMPLEMENTATION_STATUS.md) for the production boundary. See
 [current mode contract](learning/ASSESSMENT_MODES.md), D-035..D-037 and the
 [revised roadmap](learning/IMPLEMENTATION_PLAN.md#p3--assessment-engine).
 
@@ -67,23 +72,22 @@ not merge the notebook ([audit glossary](learning/CURRENT_STATE.md#4-glossary--t
 | Subsystem | What runs now | What remains |
 | --- | --- | --- |
 | Teacher / Learner Profile | One teacher per learner and studied language, explanation language, active program; teacher is the intended profile root. The new wizard stores goals, skill priorities, routine and preferences in **browser localStorage**, while program preferences/hours are saved with the program. [Teacher commands](../apps/learning/backend/internal/learningpath/commands/teacher.go), [wizard profile](../apps/learning/frontend/src/features/home/profile.ts) | Server-owned goals, per-skill estimates/profile API and cross-device setup (P2) |
-| Onboarding | New Overview, five-step language wizard, language management and three starting choices (`assess`, claimed level, A1 from scratch) exist in the working tree. [wizard](../apps/learning/frontend/src/features/home/components/wizard.tsx), [stage resolver](../apps/learning/frontend/src/features/home/setup.ts) | Reconcile all screens with the design and provide a deliberate full restart flow |
-| Assessment Engine | Legacy AI-authored placement/final tests remain. Uncommitted Quick Screening adds a curated grammar bank, bounded deterministic band decisions, per-answer evidence, durable pause/resume/stop and partial results for English/Spanish. P3-15 persists a grammar section and supports old writers through migration 0039; P3-16 executes it through the shared section engine. [engine](../apps/learning/backend/internal/learningpath/assessment/engine.go), [commands](../apps/learning/backend/internal/learningpath/commands/assessment.go), [screen](../apps/learning/frontend/src/features/assessment/screen.tsx), [spec](learning/QUICK_SCREENING.md) | P3-17 vocabulary objectives and evaluator; further skills and modes |
-| Knowledge Base / Rule Book | Human-authored embedded JSON library for five studied/explained pairs, A1-B2; Rule Book and transient free practice. V1 lazily creates knowledge identities from library topics. Migration 0038 names the physical table `learning_knowledge_items` and leaves a `kb_items` compatibility view. [curriculum](../apps/learning/backend/internal/learningpath/curriculum), [name migration](../apps/learning/backend/migrations/0038_learning_knowledge_items_name.sql), [KB specification](learning/KNOWLEDGE_BASE.md) | Full DB KB, versions, relations, prerequisites, importer and read switch (P1); tracked Rule Book practice |
-| Learning Path | One active program per language; survey and a completed test/claimed level feed a background build. Supported library pairs select validated authored topics; Quick Screening additionally supplies gaps/checks to a deterministic planner in the working tree. [build](../apps/learning/backend/internal/learningpath/commands/build.go), [screening plan](../apps/learning/backend/internal/learningpath/commands/assessment_plan.go) | Prerequisite graph, revisions, `ValidatePath`, `AdjustPath` (P4) |
+| Onboarding | Overview, five-step language wizard, language management and three starting choices (`assess`, claimed level, A1 from scratch) exist in the committed app. [wizard](../apps/learning/frontend/src/features/home/components/wizard.tsx), [stage resolver](../apps/learning/frontend/src/features/home/setup.ts) | Reconcile all screens with the design and provide a deliberate full restart flow |
+| Assessment Engine | Legacy AI-authored placement/final tests remain. Quick Screening has a curated grammar bank, bounded deterministic band decisions, per-answer evidence, durable pause/resume/stop and partial results for English/Spanish. Migration 0039 persists a grammar section and supports old writers. The local P3-17 vocabulary section has a small English/Russian A1 seed and internal, snapshotted attempt/evidence storage for disposable databases; it is not user-accessible. [engine](../apps/learning/backend/internal/learningpath/assessment/engine.go), [commands](../apps/learning/backend/internal/learningpath/commands/assessment.go), [spec](learning/ASSESSMENT_MODES.md) | Reviewed lexical content, public lifecycle and a full vocabulary workflow; further skills and modes |
+| Knowledge Base / Rule Book | Human-authored embedded JSON library for five studied/explained pairs, A1-B2; Rule Book and transient free practice. Migration 0038 retains a `kb_items` compatibility view; local migration 0040 and the explicit `lexicon-import` command add durable IDs and provenance for the draft lexical seed. [curriculum](../apps/learning/backend/internal/learningpath/curriculum), [importer](../apps/learning/backend/internal/learningkb/lexicon.go), [KB specification](learning/KNOWLEDGE_BASE.md) | Full DB KB, versioning, relations, prerequisites, general importer and read switch (P1); tracked Rule Book practice |
+| Learning Path | One active program per language; survey and a completed test/claimed level feed a background build. Supported library pairs select validated authored topics; Quick Screening additionally supplies gaps/checks to a deterministic planner. [build](../apps/learning/backend/internal/learningpath/commands/build.go), [screening plan](../apps/learning/backend/internal/learningpath/commands/assessment_plan.go) | Prerequisite graph, revisions, `ValidatePath`, `AdjustPath` (P4) |
 | Exercise Engine | AI-generated and versioned topic sets, nine kinds, deterministic or AI-assisted grading and saved attempts. V1 attaches evidence to attributable attempts. [exercise command](../apps/learning/backend/internal/learningpath/commands/exercise.go), [attempt](../apps/learning/backend/internal/learningpath/commands/attempt.go) | Hidden answer keys/reveal, item-aware generation, rubric and mistake taxonomy (P5) |
 | Knowledge Evidence | V1 append-only `learning_evidence` written with an attempt; Quick Screening adds assessment attempts. Source and practice mode are separate. [migration 0036](../apps/learning/backend/migrations/0036_learning_loop.sql), [migration 0037](../apps/learning/backend/migrations/0037_adaptive_assessment.sql), [loop write](../apps/learning/backend/internal/learningpath/commands/loop.go) | Backfill historic attempts and broader sources (P2/P5/P9) |
 | Mastery | `learner_item_state` derives `learning`, `practiced`, `mastered`, `relearning` from weighted, time-sensitive evidence; independent recall/production is needed for mastery. Assessment evidence informs a screening estimate but does not directly advance mastery. [pure rules](../apps/learning/backend/internal/learningprofile), [progress model](learning/PROGRESS_MODEL.md) | Full per-skill estimates, rebuild command and calibrated confidence |
 | Review Scheduler | V1 item ladder 1/3/7/14/30 days, due activities and answer-without-key reviews. Notebook cards retain their separate 1/2/4/7/15/30/60 Leitner ladder. [loop rules](../apps/learning/backend/internal/learningprofile), [activities](../apps/learning/backend/internal/learningpath/commands/activity.go) | Full review queue/adaptation and mistakes (P6) |
-| Overview Dashboard | V1 `/learning/path/dashboard` reports state/review/evidence totals and activities. The working-tree Overview combines it with the active path and lesson totals/history; the new-learner layout shows explicit empty states, a completed program offers extra practice, and due review exercises submit `activityId`. [query](../apps/learning/backend/internal/learningpath/queries/loop.go), [Overview](../apps/learning/frontend/src/features/home/components/overview-screen.tsx), [new-learner state](../apps/learning/frontend/src/features/home/components/new-learner-dashboard.tsx), [review UI](../apps/learning/frontend/src/features/home/components/review-activity.tsx) | Full P8 analytics, real skill estimates, insight rules and final design alignment |
+| Overview Dashboard | V1 `/learning/path/dashboard` reports state/review/evidence totals and activities. The Overview combines it with the active path and lesson totals/history; the new-learner layout shows explicit empty states, a completed program offers extra practice, and due review exercises submit `activityId`. [query](../apps/learning/backend/internal/learningpath/queries/loop.go), [Overview](../apps/learning/frontend/src/features/home/components/overview-screen.tsx), [new-learner state](../apps/learning/frontend/src/features/home/components/new-learner-dashboard.tsx), [review UI](../apps/learning/frontend/src/features/home/components/review-activity.tsx) | Full P8 analytics, real skill estimates, insight rules and final design alignment |
 | AI Gateway / Tutor | User key settings, multi-provider completion, JSON parse/validate/retry, usage accounting and existing chats. Streaming chat profile is DeepSeek-only. [AI plumbing](../apps/learning/backend/internal/learningpath/commands/agent.go), [providers](../apps/learning/backend/internal/llm), [AI contracts](learning/AI_CONTRACTS.md) | Versioned shared contracts, stronger gateway failure handling, tutor context/evidence (P9) |
 
 The [Implementation Status](learning/IMPLEMENTATION_STATUS.md) records V1 as verified
-in production, P3 Quick Screening as locally verified, P0 hygiene open, and P1/P2/P4-P10
-as not started. “Not started” means the **full phase**, even where V1 implemented a
-small useful subset. Migrations 0037–0039, Quick Screening code, new Overview/onboarding UI
-and their documentation are uncommitted at this snapshot; do not equate the V-004 local
-gate with a deploy.
+in production, P3 Quick Screening as locally verified, P0 hygiene open, and P1 in
+progress only for the narrow lexical identity slice. P2 and P4–P10 remain open.
+Historical verification rows describe the state at their dates; see the ledger for
+the migration 0040, P3-17/P1 and assessment frontend local gates and release status.
 
 ## 5. Current data models
 
@@ -94,6 +98,7 @@ Core entities: `users`; `learning_ai_settings`; `learning_teachers` (language pr
 `learning_path_tests` → questions → answers; `learning_path_jobs`; `learning_paths`
 → topics → exercises/versions → attempts; `learning_path_lessons`;
 `learning_rule_practice`; `learning_knowledge_items` (`kb_items` compatibility view);
+`learning_lexical_sources` (migration 0040, draft lexical source anchors);
 `learning_evidence`; `learner_item_state`;
 `learning_activities`. Quick Screening extends existing tests/questions/answers and
 evidence via migration 0037; migration 0039 adds `learning_assessment_sections` and
@@ -197,7 +202,7 @@ completed work. The owner has now authorized creation of the root `AGENTS.md`
 
 ## 12. Next work and navigation map
 
-The local working tree now has the eight-section sidebar and mobile menu from
+The committed app has the eight-section sidebar and mobile menu from
 the Overview design. The [canonical local design handoff](learning/frontend/README.md)
 contains the runnable prototype, screenshots and visual rules; its
 [navigation map](learning/frontend/NAVIGATION_HANDOFF.md) separates intended
@@ -221,8 +226,8 @@ The implementation is in
 then returns to a choice of available assessment, claimed level or A1. Previous
 learning history is preserved. The separate scope of deleting history and
 progress remains a product decision. No test-user data was changed in this UI
-pass. After the UI/navigation pass, the planned engineering
-backlog continues with P3-17 (vocabulary objectives and evaluation, subject to P1 lexical
-content/identity), while P0-05 (re-runnable DB tests), P0-11 (frontend enum tolerance), P1/P2
+pass. The engineering backlog continues with P3-17 (reviewed lexical content,
+public integration and the complete vocabulary workflow), while P0-05
+(re-runnable DB tests), P0-11 (frontend enum tolerance), P1/P2
 and the remaining P3-P10 work stay open in the [implementation plan](learning/IMPLEMENTATION_PLAN.md)
 and [live status](learning/IMPLEMENTATION_STATUS.md).

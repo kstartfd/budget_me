@@ -54,8 +54,8 @@ Migration requirements identified in the audit: (1) library import + backfill of
 ## 3. Delivery rules (apply to every phase)
 
 1. **Every push to `main` deploys production.** Land each phase as a sequence of small, green, backward-compatible pushes: *expand (schema) -> dual-write -> backfill -> switch reads (flag) -> contract*. Never combine a schema change and the code that requires it in a way the previous release cannot survive: two versions run during blue-green.
-2. **Additive migrations only** in the expand step; drops/renames only in a later release after the code stopped using the column. Each migration has a working `Down`.
-3. **Frontend-first for new enum values** (R-07): ship tolerant schemas one release before the backend emits anything new.
+2. **Additive migrations only** in the expand step; drops/renames only in a later release after the code stopped using the column. New migrations need a safe reverse or an explicit data-preserving refusal. Historical migration 0037's `Down` deletes assessment data and must not be run.
+3. **Client-compatible rollout for new enum values** (R-07): ship safe client handling first, then gate emission on negotiated capability or client version, including older open/cached clients and rollback; a newer frontend release alone does not protect them.
 4. **Flags** (D-014) gate every behaviour switch; default = old behaviour.
 5. **Tests with the change** (owner's rule) and the `VERIFIED` definition in `TESTING_STRATEGY.md` section 7. AI tests use fakes only.
 6. **Docs in the same commit**: `DATA_MODEL`, `API_CONTRACTS`, `AI_CONTRACTS`, `IMPLEMENTATION_STATUS`, plus `learning-api.md` for endpoint changes.
@@ -146,7 +146,7 @@ tables). No backfill. Rollback = the Down migration or the Rollback workflow.
 - P0-08 Coverage report in CI, non-gating (S)
 - P0-09 Read-only SQL report of production shape (row counts, largest users, test/program counts) for the owner to run (S; D-020)
 - P0-10 Owner resolves D-001..D-005, D-020 (owner)
-- P0-11 **Frontend enum tolerance release** (R-07): make every `z.enum` that the backend may extend tolerant (`.catch`/fallback) and unit-test it (S-M; unblocks P3/P4 safely)
+- P0-11 **Frontend enum tolerance release** (R-07): add explicit unsupported handling for extensible values while rejecting malformed types and missing required fields, test every affected domain, and protect previously deployed clients with server-side negotiation. The assessment slice is in progress; see `IMPLEMENTATION_STATUS.md`.
 
 **Acceptance criteria.** All 15 documents exist and cross-reference; every existing endpoint is indexed; baseline numbers recorded with commands; decision list complete with options and recommendation; no production behaviour changed.
 
@@ -277,8 +277,12 @@ increments as dependencies become ready.
 | P3-25 | Optional pronunciation section using validated acoustic analysis, never transcript-only | P3-24, calibration corpus |
 
 P3-14, P3-15 and P3-16 have local verification records V-008, V-014 and V-015.
-P3-17 is next and depends on P1 lexical content/identity; 0039 section storage does not enable Full, Skill or additional
-skills. See the [status ledger](IMPLEMENTATION_STATUS.md) for the exact gates.
+P3-17 is in progress: a small unpublished lexical identity/bank, persistent identity
+import and an internal section with versioned attempt, question, evidence and result
+storage exist for disposable database experiments. Reviewed content, public lifecycle
+and release gates are outstanding. Migration 0039 section storage does not enable
+Full, Skill or additional skills. See the
+[status ledger](IMPLEMENTATION_STATUS.md) for the exact gates.
 
 Each implemented mode needs unit tests for blueprint/adaptation, generator/validator
 fixtures, API lifecycle and authorization tests, and an onboarding-to-result browser

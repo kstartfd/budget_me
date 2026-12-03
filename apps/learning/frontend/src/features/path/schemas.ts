@@ -1,5 +1,5 @@
 import { z } from "zod"
-import { assessmentProgressSchema, assessmentQuestionTypeSchema } from "@/features/assessment/schemas"
+import { assessmentProgressSchema, assessmentQuestionTypeSchema, knownAssessmentValue, legacyTestStatusSchema } from "@/features/assessment/schemas"
 
 /** One placement-test question as the test-taker sees it — never the answer. */
 export const pathQuestionSchema = z.object({
@@ -35,13 +35,13 @@ export type PathTeacher = z.infer<typeof pathTeacherSchema>
 
 export const pathTestSchema = z.object({
   id: z.string(),
-  kind: z.enum(["placement", "final"]),
+  kind: knownAssessmentValue(["placement", "final"] as const),
   language: z.string(),
   translationLanguage: z.string(),
   level: z.string(),
   levelReached: z.string(),
   passed: z.boolean(),
-  status: z.enum(["in_progress", "done"]),
+  status: legacyTestStatusSchema,
   questions: z.array(pathQuestionSchema),
   asked: z.number(),
   correct: z.number(),

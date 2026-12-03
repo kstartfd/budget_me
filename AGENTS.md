@@ -22,6 +22,10 @@ template and is not authoritative.
 - Never commit secrets, API keys, tokens, personal data, or production dumps.
 - Keep `apps/budget/` outside the scope of Learnings work unless the task explicitly
   requires a shared change.
+- Before changing a learner-facing flow, review the [frontend design handoff](docs/learning/frontend/README.md)
+  and open the affected screens. Include the design agent when the flow needs new
+  or revised screens or states. Compare the implemented flow with the prototype
+  at desktop and Telegram widths and record the result in the [frontend QA notes](apps/learning/frontend/design-qa.md).
 - When behavior changes, update the canonical API reference and the relevant
   learning documents in the same change. `docs/learning/IMPLEMENTATION_STATUS.md`
   is the status ledger; only mark work `VERIFIED` with a recorded gate result.

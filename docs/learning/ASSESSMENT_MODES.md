@@ -23,13 +23,43 @@ Quick uses these contracts for its one grammar section: the bank selects canonic
 targets, the AI writer fills exhausted wording, and the keyed evaluator grades answers.
 P3-15 adds persisted section rows and a full blueprint snapshot for newly created
 grammar Quick attempts. Existing attempts keep their recorded policy; where a full
-historical blueprint or section result was never saved, it remains unknown. Other
-skill-specific evaluators and multi-section orchestration are still planned.
+historical blueprint or section result was never saved, it remains unknown.
 P3-16 routes grammar target allocation, writer validation, keyed evaluation, adaptive
 decisions and result aggregation through [`SectionEngine`](../../apps/learning/backend/internal/learningpath/assessment/engine.go).
 The frontend reads persisted grammar-section status and answer count with a legacy-field
 fallback and uses the existing Quick lifecycle endpoints. The P3-15 bridge still mirrors
 the single section and its legacy parent; this is not multi-section orchestration.
+
+P3-17 adds an **internal, unavailable** vocabulary section to the same
+`SectionEngine`. Its small `en`/`ru` A1 seed has 12 explicit lexical senses and
+24 deterministic recognition/recall probes linked to authored vocabulary topics.
+These are a foundation for content review, not a released or calibrated assessment.
+An internal, unregistered [`VocabularyAttemptStore`](../../apps/learning/backend/internal/learningpath/commands/vocabulary_internal.go)
+can exercise persistence against a disposable database after the explicit P1 import
+and migration 0040. It has no HTTP route, UI or advertised capability. Public Quick
+still runs grammar only; Full and Skill Assessment are not enabled.
+
+The internal store snapshots the policy, blueprint, bank revision (including a digest
+of its exact contents), evaluator version, lexical UUID mapping and private bank in the
+section. Each issued question also stores its wording, ordered options, opaque version
+and private key. A resumed attempt reconstructs the engine from those snapshots; it
+does not consult the newly deployed bank. An unknown evaluator/source version, damaged
+snapshot or invalid issued key fails closed. Compatible evaluator implementations must
+remain available for earlier versions as the rules evolve.
+
+Answer and word evidence are written under the owner-scoped attempt lock in one
+transaction; identical retries do not duplicate either. Skips are explicit observations
+with zero evidence weight. A pause is resumable; an early finish or exhausted bank is
+terminal and its result records the reason, skip count and evidence sufficiency, without
+inventing a level. The internal progress response exposes only the next unanswered
+question and no keys or individual correctness. An internal, unregistered
+[vocabulary DTO mapper](../../apps/learning/backend/internal/learningpath/vocabulary_dto.go)
+projects only allowed fields, masks unsupported ranges throughout the result and never
+serializes the raw lexical/evidence mapping. Before issue, stored question content is
+checked against the saved private bank snapshot. These are backend experiment shapes,
+not an approved public API or a complete learner workflow. Independent attempts must
+not be written to a shared application database before a release/rollback and old-client
+compatibility plan is agreed; migration 0039 refuses destructive removal of such data.
 
 | Mode | Sections | Completion | Current availability |
 | --- | --- | --- | --- |
@@ -85,6 +115,14 @@ still target **grammar** and cannot establish a separate vocabulary/reading resu
 Skill activation requires a complete item source, validator, evaluator, evidence mapping,
 result contract, UI and an end-to-end test for that skill.
 
+The P3-17 validator checks a vocabulary question against the assigned lexical identity,
+source wording, exact clue, options and accepted forms; it rejects changed keys, extra
+answers, duplicate forms, wrong skills and noncanonical content. Option order may change.
+Distractors are distinct same-category source words and choice order is shuffled. These
+checks cannot establish linguistic correctness, complete synonym coverage, or the absence
+of other valid answers; qualified human review of senses, alternatives, distractors and
+wording remains required. The internal section does not accept AI-generated replacements.
+
 ### Generation, validation and rubrics
 
 - A versioned `assess.items` request carries mode, section skill, band, language,
@@ -113,7 +151,18 @@ assessment result by itself. The current Quick grammar policy is a versioned A1â
 batch heuristic: six-question batches by default, 12 usable answers minimum and 30
 submitted answers maximum. It is defined in
 [`assessment/policy.go`](../../apps/learning/backend/internal/learningpath/assessment/policy.go).
-That heuristic is not validated for vocabulary, reading or productive/audio skills.
+The internal vocabulary policy uses its own **uncalibrated** signals: six distinct
+senses per batch, both probe families and categories represented, recognition weighted
+0.4 versus recall 1.0, with skips and unusable observations unable to contribute a vote.
+It requires at least 12 usable observations, three categories and four observations of
+each family before a bracketed or replicated boundary can be sufficient. Assisted,
+repeated, foreign or mismatched observations and missing/duplicate evidence IDs do
+not count; a sense exposed in either format is not issued again as recall. If the
+next band lacks enough items, it stops
+with `item_bank_exhausted` and a partial result. Results internally report recognition
+and recall counts separately and keep other skills unassessed. No vocabulary policy is
+validated for release, and the grammar heuristic is not validated for reading or
+productive/audio skills.
 Each new skill needs a tested adaptation policy, including answer format weights,
 repeated/assisted exclusions, floor/ceiling behavior, uncertainty and workload cap.
 The earlier Bayesian posterior in `ASSESSMENT_ENGINE.md` section 3 is a **proposal**, not
