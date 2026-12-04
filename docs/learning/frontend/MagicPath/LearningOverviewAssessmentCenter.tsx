@@ -10,7 +10,7 @@ import { LearningPathPage, KnowledgeBasePage, PracticePage, ProgressPage, TutorP
 import type { Preview } from "./WorkspacePages";
 import { BookOpen, CalendarDays, Check, ChevronDown, ClipboardCheck, Clock3, LayoutDashboard, Menu, MessageSquare, Play, RefreshCw, Settings, Sparkles, UserRound, X, Route, Zap, ChartNoAxesCombined, Headphones } from "lucide-react";
 type Page = "Overview" | "Learning Path" | "Knowledge Base" | "Practice" | "Assessments" | "Progress" | "AI Tutor" | "Settings";
-type Language = "English" | "Spanish" | "German" | "";
+type Language = "English" | "Spanish" | "Irish" | "Polish" | "German" | "";
 type Mode = "quick" | "full" | "skill" | "manual" | "scratch";
 const card = "rounded-xl border border-[#e6e6e3] bg-white";
 const muted = "text-[#777773]";
@@ -296,6 +296,17 @@ function UnsupportedPreviewOverview({ go }: { go: (page: Page) => void }) {
   return <section className={`${card} max-w-[760px] p-5 sm:p-6`}><h2 className="text-[22px] font-semibold">Assessment unavailable in this version</h2><p className={`mt-2 text-[13px] leading-relaxed ${muted}`}>You can return to the assessment message to try again.</p><button className={`${btn} mt-5 min-h-11`} onClick={() => go("Assessments")}>View assessment message</button></section>;
 }
 
+function UnreviewedLanguagePreview({ language, page }: { language: Language; page: Page }) {
+  const heading = useRef<HTMLHeadingElement>(null);
+  useEffect(() => { heading.current?.focus(); }, [language, page]);
+  const assessment = page === "Assessments";
+  return <section className={`${card} max-w-[760px] space-y-3 p-5 sm:p-6`}>
+    <h2 ref={heading} tabIndex={-1} className="text-[22px] font-semibold focus-visible:outline-2 focus-visible:outline-offset-4">{assessment ? "AI-generated placement test" : `${language} content is not shown in this preview`}</h2>
+    <p className={`text-[13px] leading-relaxed ${muted}`}>{assessment ? "Quick grammar screening is not available for this language. During setup, the application can start an AI-generated placement test if an AI provider is connected." : `This design preview has no reviewed ${language} lesson or progress examples. Other profiles and their history remain separate.`}</p>
+    <p className={`text-[12px] ${muted}`}>Design preview only · No assessment, lesson or learner result is created here.</p>
+  </section>;
+}
+
 function readPreviewData<T>(key: string, fallback: T): T {
   try { const value = JSON.parse(localStorage.getItem(key) || "null"); return value === null ? fallback : value; } catch { return fallback; }
 }
@@ -304,7 +315,7 @@ export const LearningOverviewAssessmentCenter = () => {
   const [page, setPage] = useState<Page>("Overview");
   const [language, setLanguage] = useState<Language>(() => {
     const saved = readPreviewData<Language>("learning.preview.language.v1", "English");
-    return ["", "English", "Spanish", "German"].includes(saved) ? saved : "English";
+    return ["", "English", "Spanish", "Irish", "Polish", "German"].includes(saved) ? saved : "English";
   });
   const [menu, setMenu] = useState(false);
   const [preview, setPreview] = useState<Preview>(() => {
@@ -354,6 +365,7 @@ export const LearningOverviewAssessmentCenter = () => {
     setMenu(false);
   };
   const concept = (preview === "concept" || preview === "due") && language === "English";
+  const noLanguageSample = language === "Irish" || language === "Polish";
   const begin = (mode: Mode, direct = mode !== "manual") => {
     setStartMode(mode);
     setDirectStart(direct);
@@ -397,7 +409,7 @@ export const LearningOverviewAssessmentCenter = () => {
         <div className="relative mb-3 rounded-lg border border-[#e7e7e5] px-2 py-2"><div className="flex items-center gap-2"><span className="flex h-6 w-6 items-center justify-center rounded-md bg-[#f3f3f1] text-[10px] font-semibold">{language ? language.slice(0, 2).toUpperCase() : "+"}</span><span className="min-w-0 flex-1"><b className="block text-[12px]">{language || "Add language"}</b><span className={"block text-[10px] " + muted}>{language ? "AI teacher" : "No profile"}</span></span><ChevronDown size={13} /></div><label className="sr-only" htmlFor="language-select">Learning language</label><select id="language-select" className="absolute inset-0 h-full w-full cursor-pointer opacity-0" value={language} onChange={event => {
             setLanguage(event.target.value as Language);
             go("Overview");
-          }}><option value="">No language profile</option><option>English</option><option>Spanish</option><option>German</option></select></div>
+          }}><option value="">No language profile</option><option>English</option><option>Spanish</option><option>Irish</option><option>Polish</option><option value="German">German · existing profile</option></select></div>
         <nav aria-label="Learning navigation" className="space-y-0.5">{nav.map(({
             page: item,
             icon: Icon
@@ -408,13 +420,14 @@ export const LearningOverviewAssessmentCenter = () => {
       <main className="min-w-0 flex-1"><div className="mx-auto max-w-[1490px] px-4 pb-16 pt-5 sm:px-6 md:pt-6">
         <div className="mb-4 flex items-center gap-2 md:hidden"><button ref={menuButton} className={outline + " px-2"} aria-label="Open menu" aria-controls="learning-menu" aria-expanded={menu} onClick={() => setMenu(true)}><Menu size={17} /></button><b className="text-[13px]">learning</b></div>
         {page !== "Knowledge Base" && <header className="mb-6 flex flex-wrap items-start justify-between gap-4"><div><p className={"text-[11px] " + muted}>learning / {page}</p><h1 ref={pageHeading} tabIndex={-1} className="mt-0.5 text-[23px] font-semibold tracking-tight focus-visible:outline-2 focus-visible:outline-offset-4">{page === "Overview" ? "Your learning overview" : page}</h1><p className={"mt-1 text-[13px] " + muted}>{page === "Overview" ? "Continue your personalized learning journey." : page === "Assessments" ? (preview === "unsupported" ? "Assessment compatibility preview." : "Choose a starting point or assess your knowledge.") : "Learning workspace"}</p><p className={"mt-1 text-[11px] " + muted}>Design preview · statistics, levels, answers and insights are sample content</p></div>{language && page !== "Knowledge Base" && <div className="flex flex-wrap items-center gap-2"><label className={"text-[11px] " + muted} htmlFor="preview-state">Preview state</label><select id="preview-state" className="rounded-md border border-[#e7e7e5] bg-white px-2.5 py-1.5 text-[11px]" value={preview} onChange={event => setPreview(event.target.value as Preview)}>{previewStates.map(state => <option key={state.value} value={state.value}>{state.label}</option>)}</select><div className="rounded-md border border-[#e7e7e5] bg-white px-2.5 py-1.5 text-[11px]">{language} · {preview === "vocabulary" && page === "Assessments" ? "Russian sample prompts" : `explanations in ${profile?.explanation || "English"}`} <button className={"ml-1 underline " + muted} onClick={() => go("Settings")}>Language settings</button></div></div>}</header>}
-        {language && notice && !(page === "Overview" && ["ready", "generating", "genfail", "vocabulary"].includes(preview)) && !(page === "Learning Path" && ["ready", "generating", "genfail"].includes(preview)) && <section role="status" className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#e6e6e3] bg-white p-4"><div><h2 className="text-[13px] font-semibold">{notice.title}</h2><p className={"mt-1 text-[12px] " + muted}>{notice.detail}</p></div>{page !== notice.destination && <button className={outline} onClick={() => preview === "due" ? openActivity({ mode: "review", title: language === "English" ? "Past Simple: irregular verbs" : language === "Spanish" ? "Ser and estar" : "The verb sein" }) : go(notice.destination)}>{notice.action}</button>}</section>}
+        {language && !noLanguageSample && notice && !(page === "Overview" && ["ready", "generating", "genfail", "vocabulary"].includes(preview)) && !(page === "Learning Path" && ["ready", "generating", "genfail"].includes(preview)) && <section role="status" className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#e6e6e3] bg-white p-4"><div><h2 className="text-[13px] font-semibold">{notice.title}</h2><p className={"mt-1 text-[12px] " + muted}>{notice.detail}</p></div>{page !== notice.destination && <button className={outline} onClick={() => preview === "due" ? openActivity({ mode: "review", title: language === "English" ? "Past Simple: irregular verbs" : language === "Spanish" ? "Ser and estar" : "The verb sein" }) : go(notice.destination)}>{notice.action}</button>}</section>}
         {!language ? <OnboardingPrototype complete={selected => {
           setProfiles(current => ({ ...current, [selected.language]: selected }));
           setLanguage(selected.language);
           if (selected.start === "quick") { setPreview("new"); begin("quick", true); }
+          else if (selected.start === "placement") { setPreview("new"); go("Assessments"); }
           else { setPreview("ready"); go("Learning Path"); }
-        }} /> : page === "Overview" ? (
+        }} /> : noLanguageSample && page !== "Settings" && !(page === "Learning Path" && ["ready", "generating", "genfail"].includes(preview)) ? <UnreviewedLanguagePreview language={language} page={page} /> : page === "Overview" ? (
           preview === "unsupported" ? <UnsupportedPreviewOverview go={go} /> : ["ready", "generating", "genfail", "vocabulary"].includes(preview) ? <SetupPreviewOverview preview={preview} go={go} /> : withoutProgram(preview) ? <NewLearnerOverview language={language} go={go} begin={begin} profile={profile} unfinished={preview === "unfinished"} /> : <Overview language={language} preview={preview} go={go} concept={concept || preview === "done"} done={preview === "done"} openActivity={openActivity} progress={progress} profile={profile} />
         ) : page === "Assessments" ? (
           preview === "unsupported" ? <UnsupportedAssessmentPrototype onBack={() => { go("Overview"); requestAnimationFrame(() => pageHeading.current?.focus()); }} /> : preview === "vocabulary" ? <VocabularyAssessmentPrototype key={language} language={language} /> : preview === "unavailable" ? <section className={card + " max-w-[760px] p-6"}><h2 className="text-[22px] font-semibold">Assessment service unavailable</h2><p className={"mt-2 text-[13px] " + muted}>The assessment cannot start while the service is unavailable. Existing attempts remain in history.</p><button className={btn + " mt-5"} onClick={() => go("Overview")}>Return to Overview</button></section> : <AssessmentPrototype key={language + "-" + preview + "-" + assessmentLaunch} language={language} initialMode={startMode} preview={preview} go={go} directStart={directStart} profile={profile} aiConnected={aiConnected} onOpenSettings={() => { setReturnToAction(true); go("Settings"); }} resumeAfterSettings={resumeAfterSettings} onConsumeResume={() => setResumeAfterSettings(false)} onPathCreated={(mode, level) => { setProfiles(current => current[language] ? { ...current, [language]: { ...current[language], start: mode, level } } : current); setPreview("generating"); }} />
@@ -423,8 +436,8 @@ export const LearningOverviewAssessmentCenter = () => {
         : page === "Practice" ? <PracticePage key={language + "-" + preview + "-" + practiceLaunch} preview={preview} language={language} go={go} target={practiceTarget} onOpen={openActivity} onRecord={recordAttempt} progress={progress} />
         : page === "Progress" ? <ProgressPage preview={preview} language={language} go={go} progress={progress} hasProfile={Boolean(profile)} />
         : page === "AI Tutor" ? <TutorPage key={language + "-" + preview} preview={preview === "missing-ai" && aiConnected ? "current" : preview} language={language} go={go} />
-        : <SettingsPage key={language} language={language} preview={preview} setPreview={setPreview} setLanguage={setLanguage} go={go} profile={profile} aiConnected={aiConnected} onConnect={setAiConnected} returnToAction={returnToAction} onReturnToAction={() => { setReturnToAction(false); setResumeAfterSettings(true); go("Assessments"); }} onSavePreferences={(explanation, weekly) => setProfiles(current => ({ ...current, [language]: { ...(current[language] || { language, goals: [], priorities: [], weekly, duration: "30 minutes", start: "quick", level: null }), explanation, weekly } }))} onReset={() => {
-          ["English", "Spanish", "German"].forEach(name => { const key = `magicpath.learning.assessment.${name}`; localStorage.removeItem(key); sessionStorage.removeItem(`${key}.unfinished-preview`); });
+        : <SettingsPage key={language} language={language} preview={preview} setPreview={setPreview} setLanguage={setLanguage} go={go} profile={profile} aiConnected={aiConnected} onConnect={setAiConnected} returnToAction={returnToAction} onReturnToAction={() => { setReturnToAction(false); setResumeAfterSettings(true); go("Assessments"); }} onSavePreferences={(explanation, weekly) => setProfiles(current => ({ ...current, [language]: { ...(current[language] || { language, goals: [], priorities: [], weekly, duration: "30 minutes", start: noLanguageSample ? "placement" : "quick", level: null }), explanation, weekly } }))} onReset={() => {
+          ["English", "Spanish", "Irish", "Polish", "German"].forEach(name => { const key = `magicpath.learning.assessment.${name}`; localStorage.removeItem(key); sessionStorage.removeItem(`${key}.unfinished-preview`); });
           localStorage.removeItem("magicpath.learning.assessment.vocabulary-preview");
           setProfiles({}); setProgressByLanguage({}); setPracticeTarget(null); setAiConnected(false); setReturnToAction(false); setResumeAfterSettings(false);
           setLanguage(""); setPreview("new"); go("Overview");

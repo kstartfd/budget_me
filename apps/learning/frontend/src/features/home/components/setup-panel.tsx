@@ -90,6 +90,8 @@ export function SetupPanel({
     (build.isError && build.error.message) ||
     null;
 
+  const hasQuick = hasQuickAssessment(language);
+
   const copy = {
     choose: {
       title: t("setup.choose.title"),
@@ -98,8 +100,8 @@ export function SetupPanel({
     },
     "assess-ready": {
       title: t("setup.assessReady.title"),
-      text: t("setup.assessReady.text"),
-      note: t("setup.assessReady.note"),
+      text: t(hasQuick ? "setup.assessReady.text" : "setup.assessReady.aiText"),
+      note: t(hasQuick ? "setup.assessReady.note" : "setup.assessReady.aiNote"),
     },
     "assess-resume": {
       title: t("setup.resume.title"),
@@ -137,7 +139,7 @@ export function SetupPanel({
 
   const badge = t(`setup.badge.${stage.kind}`);
   const quickAssessment =
-    stage.kind === "assess-ready" && hasQuickAssessment(language);
+    stage.kind === "assess-ready" && hasQuick;
   const needsAi = stage.kind !== "choose" && !quickAssessment;
 
   return (
@@ -184,10 +186,14 @@ export function SetupPanel({
                 >
                   <Icon size={18} aria-hidden="true" />
                   <span className="font-medium">
-                    {t(`startOption.${id}.title`)}
+                    {id === "assess" && !hasQuick
+                      ? t("startOption.assess.aiTitle")
+                      : t(`startOption.${id}.title`)}
                   </span>
                   <span className="text-muted-foreground block text-[13px]">
-                    {t(`startOption.${id}.text`)}
+                    {id === "assess" && !hasQuick
+                      ? t("startOption.assess.aiText")
+                      : t(`startOption.${id}.text`)}
                   </span>
                 </Choice>
               );

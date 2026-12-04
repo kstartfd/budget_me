@@ -201,3 +201,39 @@ export E2E_CHROMIUM_PATH='/Applications/Brave Browser.app/Contents/MacOS/Brave B
 E2E_SCREENSHOT_DIR=/private/tmp /private/tmp/node-v22.15.0-darwin-arm64/bin/node node_modules/@playwright/test/cli.js test e2e/learning.assessment-compat.anon.spec.ts --project=chromium-anon
 /private/tmp/node-v22.15.0-darwin-arm64/bin/node node_modules/@playwright/test/cli.js test e2e/learning.overview.anon.spec.ts --project=chromium-anon
 ```
+
+## Four study languages — 2026-12-04
+
+DESIGNER updated the [language handoff](../../../docs/learning/frontend/NAVIGATION_HANDOFF.md#four-study-languages-and-existing-profiles)
+and preview for English, Spanish, Irish and Polish. The running application was
+compared with the prototype using intercepted synthetic API data at **1440 × 900**
+and **390 × 844** CSS pixels. Captures show the prototype's
+[language choice](../../../docs/learning/frontend/screenshots/101-language-choice-desktop.png)
+and [mobile choice](../../../docs/learning/frontend/screenshots/102-language-choice-telegram.png),
+and the application's [language choice](../../../docs/learning/frontend/screenshots/105-app-study-language-desktop.png),
+[mobile choice](../../../docs/learning/frontend/screenshots/106-app-study-language-telegram.png),
+[Irish starting point](../../../docs/learning/frontend/screenshots/107-app-ai-placement-desktop.png)
+and [mobile starting point](../../../docs/learning/frontend/screenshots/108-app-ai-placement-telegram.png).
+
+- Both show four choices in one desktop row and two mobile columns, with a
+  check on the selected language. The application retains its existing five-step
+  wizard, compact controls and fixed mobile navigation; the design preview uses
+  its own six-step layout. Native/explanation language remains a separate choice.
+- For Irish and Polish the starting point identifies the AI-generated placement
+  separately from grammar Quick and explains that a provider is required. With
+  no provider the application saves the profile and does not create an assessment.
+  Existing French/German profiles remain accessible. No learner result or reviewed
+  Irish/Polish content is fabricated.
+- The mobile full-page capture shows the fixed navigation overlaying the long
+  page while it is scrolled. A focused browser check scrolled the summary into
+  view without obstruction and successfully clicked **Save profile** at both
+  widths. No horizontal overflow was found. Russian and Spanish labels and copy,
+  keyboard selection and the empty-options state were also exercised.
+
+Verification: frontend `pnpm lint`, `pnpm typecheck`, `next build --webpack`;
+Playwright `e2e/learning.onboarding.anon.spec.ts`, `e2e/learning.overview.anon.spec.ts`
+and `e2e/learning.assessment-compat.anon.spec.ts` (**60 passed**) with the same
+Node 22/local Brave setup as above on port 3320. The final scroll/save assertions
+also passed in the two focused desktop/Telegram cases. DESIGNER's preview checks
+are recorded in the handoff. No actual Telegram client, screen reader or live
+AI provider was used; content quality and speech availability were not tested.

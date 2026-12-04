@@ -1123,7 +1123,9 @@
     "startOption": {
       "assess": {
         "title": "Hacer una evaluación adaptativa",
-        "text": "Responde unas preguntas para estimar tu nivel. Puedes continuar más adelante."
+        "text": "Responde unas preguntas para estimar tu nivel. Puedes continuar más adelante.",
+        "aiTitle": "Hacer una prueba de nivel con IA",
+        "aiText": "La evaluación rápida no está disponible para este idioma. Un proveedor de IA crea la prueba de nivel."
       },
       "manual": {
         "title": "Elegir un nivel aproximado",
@@ -1138,6 +1140,7 @@
     "selfReported": "Es un nivel indicado por ti.",
     "startValue": {
       "assess": "Evaluación adaptativa",
+      "assessAi": "Prueba de nivel con IA",
       "manual": "{level} (autoevaluado)",
       "scratch": "Desde cero"
     },
@@ -1188,7 +1191,9 @@
       "assessReady": {
         "title": "Todo listo para la evaluación",
         "text": "La evaluación adaptativa estimará tu nivel inicial.",
-        "note": "Puedes pausar la evaluación y retomarla más adelante."
+        "note": "Puedes pausar la evaluación y retomarla más adelante.",
+        "aiText": "Un proveedor de IA creará una prueba para estimar tu nivel inicial.",
+        "aiNote": "La evaluación rápida no está disponible para este idioma."
       },
       "resume": {
         "title": "Retoma tu evaluación",

@@ -13,7 +13,7 @@ import {
 } from "@/components/ui/select"
 import { Skeleton } from "@/components/ui/skeleton"
 import { useTeachers } from "../hooks"
-import { languages } from "../languages"
+import { languages, studyLanguages } from "../languages"
 
 export type TeacherPair = { language: string; translationLanguage: string }
 
@@ -39,7 +39,7 @@ export function TeachersList({ onOpen }: { onOpen: (pair: TeacherPair) => void }
   const preferredNative = chosenNative ?? defaultNative
 
   const have = new Set(teachers.data?.map((teacher) => teacher.language))
-  const choices = languages.filter((code) => !have.has(code))
+  const choices = studyLanguages.filter((code) => !have.has(code))
   const defaultLanguage = choices.find((code) => code !== defaultNative) ?? choices[0] ?? ""
   const picked = choices.includes(language) ? language : defaultLanguage
   const nativeChoices = languages.filter((code) => code !== picked)

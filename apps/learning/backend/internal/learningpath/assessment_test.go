@@ -36,11 +36,13 @@ func TestAssessmentCapabilitiesAreScopedAndAccurate(t *testing.T) {
 			t.Fatalf("%s has an unsupported advertised mode or skill: %v", language, quick)
 		}
 	}
-	code, body := request(t, e.e, "GET", url+"fr", e.session, nil)
-	if code != http.StatusOK || len(data(t, body)["available"].([]any)) != 0 {
-		t.Fatalf("unsupported language capabilities: %d %v", code, body)
+	for _, language := range []string{"fr", "ga", "pl"} {
+		code, body := request(t, e.e, "GET", url+language, e.session, nil)
+		if code != http.StatusOK || len(data(t, body)["available"].([]any)) != 0 {
+			t.Fatalf("%s unsupported language capabilities: %d %v", language, code, body)
+		}
 	}
-	code, _ = request(t, e.e, "GET", url+"en", "", nil)
+	code, _ := request(t, e.e, "GET", url+"en", "", nil)
 	if code != http.StatusUnauthorized {
 		t.Fatalf("capabilities should require a session: %d", code)
 	}

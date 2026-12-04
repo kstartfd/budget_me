@@ -20,6 +20,9 @@ This specification records reusable rules from the [editable prototype source](M
 
 - At **768px and wider**, show the persistent sidebar. Below 768px, show the menu button and a 232px slide-over navigation panel with a backdrop. The design source does not include the production app's bottom tab bar; the app may retain that additional Telegram navigation aid if the eight destinations remain discoverable.
 - Review at **1440 × 900** for desktop and **390 × 844** for Telegram-width mobile; those are the checked-in screenshot viewports. The mobile layout stacks cards, keeps the primary action reachable, and avoids horizontal scrolling. Long pages such as Knowledge Base scroll vertically.
+- The four onboarding study-language choices fit in one row at 1440 px and two
+  columns at 390 px; each control is at least 44 px high, with a check mark and
+  a programmatic selected state. Explanation-language choices remain separate.
 
 ## Typography and accessibility
 

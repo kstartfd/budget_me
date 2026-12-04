@@ -65,9 +65,12 @@ async function mockSetup(
   {
     aiReady = false,
     teachers = [],
-  }: { aiReady?: boolean; teachers?: PathTeacher[] } = {},
+    placementAvailable = false,
+  }: { aiReady?: boolean; teachers?: PathTeacher[]; placementAvailable?: boolean } = {},
 ) {
   const calls = { create: 0, prepare: 0, assess: 0, build: 0 }
+  const placementRequests: unknown[] = []
+  let placement: PathTest | null = null
   let built = false
 
   await page.addInitScript(() => {
@@ -133,9 +136,21 @@ async function mockSetup(
       case "/api/v1/learning/path/levels":
         calls.prepare++
         return reply(prepared, 201)
-      case "/api/v1/learning/path/tests":
+      case "/api/v1/learning/path/tests": {
         calls.assess++
-        return reply(null, 503)
+        const request = route.request().postDataJSON()
+        placementRequests.push(request)
+        if (!placementAvailable) return reply(null, 503)
+        placement = {
+          ...prepared, id: "placement-test", status: "in_progress",
+          language: request.language, translationLanguage: request.translationLanguage,
+          level: "A1", levelReached: "", completedAt: null,
+          questions: [{ key: "sample-question", skill: "grammar", text: "", prompt: "Sample question", options: ["A", "B", "C", "D"] }],
+        }
+        return reply(placement, 201)
+      }
+      case "/api/v1/learning/path/tests/placement-test":
+        return placement ? reply(placement) : reply(null, 404)
       case "/api/v1/learning/path/tests/prepared-test/analyze":
         calls.build++
         if (calls.build === 1)
@@ -172,6 +187,7 @@ async function mockSetup(
 
   return {
     calls,
+    placementRequests,
     completeBuild() {
       built = true
       teachers = [
@@ -198,6 +214,131 @@ async function advanceWizard(page: Page) {
     page.getByRole("heading", { name: "Where do you want to start?" }),
   ).toBeVisible()
 }
+
+async function selectStudyLanguage(page: Page, name: string) {
+  await page.goto("/learning/start")
+  await page.getByRole("radio", { name: "Russian", exact: true }).click()
+  await page.getByRole("button", { name: "Continue", exact: true }).click()
+  await page.getByRole("radio", { name, exact: true }).click()
+}
+
+for (const viewport of [
+  { name: "desktop", width: 1440, height: 900 },
+  { name: "telegram", width: 390, height: 844 },
+]) test(`${viewport.name}: only four study languages are offered while native options remain broad`, async ({ page }) => {
+  await page.setViewportSize({ width: viewport.width, height: viewport.height })
+  await mockSetup(page)
+  await page.goto("/learning/start")
+  await expect(page.getByRole("radio", { name: "German", exact: true })).toBeVisible()
+  await expect(page.getByRole("radio", { name: "Russian", exact: true })).toBeVisible()
+  await page.getByRole("radio", { name: "Russian", exact: true }).click()
+  await page.getByRole("button", { name: "Continue", exact: true }).click()
+  const choices = page.getByRole("radiogroup", { name: "Learning language" }).getByRole("radio")
+  await expect(choices).toHaveText(["English", "Spanish", "Irish", "Polish"])
+  await page.getByRole("radio", { name: "Irish", exact: true }).focus()
+  await page.keyboard.press("Space")
+  await expect(page.getByRole("radio", { name: "Irish", exact: true })).toHaveAttribute("aria-checked", "true")
+  await expect(page.getByRole("checkbox", { name: "Explain in Irish" })).toBeVisible()
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
+  if (process.env.E2E_SCREENSHOT_DIR) {
+    await page.evaluate(() => window.scrollTo(0, 0))
+    await page.screenshot({ path: `${process.env.E2E_SCREENSHOT_DIR}/study-languages-${viewport.name}.png`, animations: "disabled", fullPage: true })
+  }
+  for (let step = 0; step < 3; step++) await page.getByRole("button", { name: "Continue", exact: true }).click()
+  await expect(page.getByRole("radio", { name: /Take an AI placement test/ })).toBeVisible()
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
+  if (process.env.E2E_SCREENSHOT_DIR) {
+    await page.evaluate(() => window.scrollTo(0, 0))
+    await page.screenshot({ path: `${process.env.E2E_SCREENSHOT_DIR}/study-languages-start-${viewport.name}.png`, animations: "disabled", fullPage: true })
+  }
+  const summaryValue = page.getByText("AI placement test", { exact: true })
+  await summaryValue.evaluate((element) => element.scrollIntoView({ block: "center" }))
+  expect(await summaryValue.evaluate((element) => {
+    const box = element.getBoundingClientRect()
+    const hit = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2)
+    return !!hit && (element === hit || element.contains(hit))
+  })).toBe(true)
+  await page.getByRole("button", { name: "Save profile", exact: true }).click()
+  await expect(page).toHaveURL(/\/learning\/overview$/)
+})
+
+for (const localized of [
+  { locale: "ru", native: "Русский", irish: "Ирландский", polish: "Польский", next: "Далее", ai: "Пройти тест с ИИ" },
+  { locale: "es", native: "Ruso", irish: "Irlandés", polish: "Polaco", next: "Continuar", ai: "Hacer una prueba de nivel con IA" },
+]) test(`telegram: ${localized.locale} language names and AI placement copy`, async ({ page, context, baseURL }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await context.addCookies([{ name: "NEXT_LOCALE", value: localized.locale, url: baseURL! }])
+  await mockSetup(page)
+  await page.goto("/learning/start")
+  await page.getByRole("radio", { name: localized.native, exact: true }).click()
+  const next = page.getByRole("button", { name: localized.next, exact: true })
+  await next.click()
+  await expect(page.getByRole("radio", { name: localized.polish, exact: true })).toBeVisible()
+  await page.getByRole("radio", { name: localized.irish, exact: true }).click()
+  for (let step = 0; step < 3; step++) await next.click()
+  await expect(page.getByRole("radio", { name: new RegExp(localized.ai) })).toBeVisible()
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
+})
+
+for (const { name, code } of [{ name: "Irish", code: "ga" }, { name: "Polish", code: "pl" }]) {
+  test(`${name}: save profile without AI and show the actual placement availability`, async ({ page }) => {
+    const { calls } = await mockSetup(page)
+    await selectStudyLanguage(page, name)
+    for (let step = 0; step < 3; step++) await page.getByRole("button", { name: "Continue", exact: true }).click()
+    await expect(page.getByRole("radio", { name: /Take an AI placement test/ })).toBeVisible()
+    await expect(page.getByText("Quick assessment is not available for this language.", { exact: false })).toBeVisible()
+    const creation = page.waitForRequest((request) => request.method() === "POST" && request.url().endsWith("/learning/path/teachers"))
+    await page.getByRole("button", { name: "Save profile", exact: true }).click()
+    expect((await creation).postDataJSON()).toEqual({ language: code, translationLanguage: "ru" })
+    await expect(page).toHaveURL(/\/learning\/overview$/)
+    await expect(page.getByText("An AI provider will create a placement test to estimate your starting level.")).toBeVisible()
+    await expect(page.getByRole("button", { name: "Start assessment" })).toBeDisabled()
+    expect(calls).toEqual({ create: 1, prepare: 0, assess: 0, build: 0 })
+  })
+
+  test(`${name}: a connected provider starts the legacy AI placement with the right language`, async ({ page }) => {
+    const { calls, placementRequests } = await mockSetup(page, { aiReady: true, placementAvailable: true })
+    await selectStudyLanguage(page, name)
+    for (let step = 0; step < 3; step++) await page.getByRole("button", { name: "Continue", exact: true }).click()
+    await page.getByRole("button", { name: "Create profile and start assessment" }).click()
+    await expect(page).toHaveURL(new RegExp(`/learning/overview\\?resume=${code}$`))
+    await expect(page.getByText("Sample question")).toBeVisible()
+    expect(calls.assess).toBe(1)
+    expect(placementRequests).toEqual([{ language: code, translationLanguage: "ru" }])
+  })
+}
+
+test("an existing non-featured profile stays accessible and is not offered again", async ({ page }) => {
+  const french = { ...spanish, id: "teacher-fr", language: "fr", translationLanguage: "de", explainLanguage: "de" }
+  await mockSetup(page, { teachers: [french] })
+  await page.goto("/learning/path")
+  await expect(page.getByText("French", { exact: true }).first()).toBeVisible()
+  await page.goto("/learning/start")
+  await expect(page.getByRole("radio", { name: "German", exact: true })).toHaveAttribute("aria-checked", "true")
+  await page.getByRole("button", { name: "Continue", exact: true }).click()
+  await expect(page.getByRole("radiogroup", { name: "Learning language" }).getByRole("radio"))
+    .toHaveText(["English", "Spanish", "Irish", "Polish"])
+})
+
+test("a learner who already has all four profiles sees the empty selection state", async ({ page }) => {
+  const teachers = ["en", "es", "ga", "pl"].map((language) => ({
+    ...spanish, id: `teacher-${language}`, language, translationLanguage: "ru", explainLanguage: "ru",
+  }))
+  await mockSetup(page, { teachers })
+  await page.goto("/learning/start")
+  await page.getByRole("button", { name: "Continue", exact: true }).click()
+  await expect(page.getByText("You already have a profile for every other available language.")).toBeVisible()
+  await expect(page.getByRole("button", { name: "Continue", exact: true })).toBeDisabled()
+})
+
+test("the native language is excluded from new study choices", async ({ page }) => {
+  await mockSetup(page)
+  await page.goto("/learning/start")
+  await page.getByRole("radio", { name: "Irish", exact: true }).click()
+  await page.getByRole("button", { name: "Continue", exact: true }).click()
+  await expect(page.getByRole("radiogroup", { name: "Learning language" }).getByRole("radio"))
+    .toHaveText(["English", "Spanish", "Polish"])
+})
 
 test("the wizard picks a native language, a study language and an explanation mode", async ({
   page,
@@ -264,6 +405,9 @@ test("English is also available from the teacher list", async ({ page }) => {
 
   const target = page.getByRole("combobox", { name: "Learning language" })
   await target.click()
+  await expect(page.getByRole("option", { name: "Irish", exact: true })).toBeVisible()
+  await expect(page.getByRole("option", { name: "Polish", exact: true })).toBeVisible()
+  await expect(page.getByRole("option", { name: "German", exact: true })).toHaveCount(0)
   await page.getByRole("option", { name: "English", exact: true }).click()
   const add = page.getByRole("button", { name: "Add", exact: true })
   await expect(add).toBeDisabled()

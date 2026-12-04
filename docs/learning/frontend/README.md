@@ -33,6 +33,11 @@ CHROME_PATH=/usr/bin/google-chrome npm run capture
 
 With the preview server running, `CHROME_PATH=/usr/bin/google-chrome npm run verify:states` checks the fourteen-state, eight-section navigation matrix, language switching and the no-language gate. `CHROME_PATH=/usr/bin/google-chrome npm run verify:assessment` exercises the assessment and Path retry flows, keyboard focus and long-copy layout. `CHROME_PATH=/usr/bin/google-chrome npm run verify:first-session` checks the complete first-session journey, selected-item routing, sample progress and AI recovery at desktop and Telegram widths. `CHROME_PATH=/usr/bin/google-chrome npm run verify:unsupported` checks the read-only fallback and navigation at both widths.
 
+`CHROME_PATH=/usr/bin/google-chrome npm run verify:languages` checks the four
+study-language choices, the separate explanation options, Quick versus
+AI-generated placement wording, preserved existing German preview and the
+non-fabrication placeholder at both widths. See the [language handoff](NAVIGATION_HANDOFF.md#four-study-languages-and-existing-profiles).
+
 ## Existing material inventory
 
 | Material | Role and state |

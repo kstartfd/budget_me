@@ -22,7 +22,7 @@ import { hasQuickAssessment } from "@/features/assessment/availability"
 import { useAuth } from "@/features/auth"
 import * as api from "@/features/path/api"
 import { useTeachers } from "@/features/path/hooks"
-import { languages } from "@/features/path/languages"
+import { languages, studyLanguages } from "@/features/path/languages"
 import type { PathTeacher } from "@/features/path/schemas"
 import { cn } from "@/lib/utils"
 
@@ -122,7 +122,7 @@ function WizardForm({
 
   const [step, setStep] = useState(1)
   const [native, setNative] = useState(initialNative)
-  const choices = languages.filter((code) => code !== native && !taken.includes(code))
+  const choices = studyLanguages.filter((code) => code !== native && !taken.includes(code))
   const [chosen, setChosen] = useState<string | null>(null)
   const [savedTeacher, setSavedTeacher] = useState<PathTeacher | null>(null)
   const [preparedTestId, setPreparedTestId] = useState<string | null>(null)
@@ -225,7 +225,9 @@ function WizardForm({
       t("sumStart"),
       start === "manual"
         ? t("startValue.manual", { level: profile.level })
-        : t(`startValue.${start}`),
+        : start === "assess" && !hasQuickAssessment(language)
+          ? t("startValue.assessAi")
+          : t(`startValue.${start}`),
     ],
   ]
 
@@ -412,9 +414,15 @@ function WizardForm({
                   >
                     <span className="font-medium">
                       {start === id ? "● " : "○ "}
-                      {t(`startOption.${id}.title`)}
+                      {id === "assess" && !hasQuickAssessment(language)
+                        ? t("startOption.assess.aiTitle")
+                        : t(`startOption.${id}.title`)}
                     </span>
-                    <span className="text-muted-foreground block text-[13px]">{t(`startOption.${id}.text`)}</span>
+                    <span className="text-muted-foreground block text-[13px]">
+                      {id === "assess" && !hasQuickAssessment(language)
+                        ? t("startOption.assess.aiText")
+                        : t(`startOption.${id}.text`)}
+                    </span>
                   </Choice>
                 ))}
               </div>

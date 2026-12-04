@@ -57,6 +57,39 @@ Settings reflects the selected missing-key or unavailable condition. The no-lang
 - **Active program:** Overview's continue action and Path return to the current topic. Due reviews open an existing tracked exercise; free practice is visibly separate.
 - **Completed program:** Overview offers review/extra practice. Path retains completed topics and offers **Start a new plan**. The action archives the active program; prior programs and results remain in history. Deleting history/progress is a separate product action, not part of restart.
 
+## Four study languages and existing profiles
+
+The onboarding prototype offers **English, Spanish, Irish and Polish** for a new
+study profile, with four cards on desktop and two columns at 390 px. The selected
+card has a check mark and `aria-pressed`. The language of explanations is a
+separate choice: its broader list remains available and does not include the
+chosen study language as the native translation language. Existing profiles for
+other languages remain accessible; the preview keeps German as an example of an
+existing profile rather than offering it as a new study language.
+
+English and Spanish have the existing Quick grammar screening. Irish and Polish
+do not have a curated Quick bank or reviewed library in this design: the start
+card describes a separate **AI-generated placement test**, requiring a connected
+AI provider, and does not call it Quick. Manual/self-reported and A1 starting
+choices remain available. No generated question, assessment result, progress,
+curriculum or language proficiency is fabricated for Irish or Polish: after the
+starting screen the design preview shows an explicit placeholder. The application
+must use its actual provider and server responses, not the placeholder or sample
+content. In the application, if the provider is absent during setup the profile
+can be saved and the learner can configure a provider before starting the test;
+the prototype does not simulate that connection gate for the new choices. See the
+status ledger for implemented capabilities.
+
+The [language check](preview/scripts/verify-language-focus.mjs) exercises all
+four choices, both start modes, retained German and explanation options, focus,
+reload and no horizontal overflow. Captures: selection [desktop](screenshots/101-language-choice-desktop.png)
+and [390 px](screenshots/102-language-choice-telegram.png); Irish start
+[desktop](screenshots/103-irish-start-desktop.png) and
+[390 px](screenshots/104-irish-start-telegram.png); Polish start
+[desktop](screenshots/109-polish-start-desktop.png) and
+[390 px](screenshots/110-polish-start-telegram.png). These are prototype screenshots,
+not evidence of an authenticated learner journey or an actual Telegram client.
+
 ## State coverage and implementation boundary
 
 | State | Current application | Prototype-only or incomplete design |

@@ -311,7 +311,7 @@ under `/api/v1/learning/path`.
 | Method and path | What it does |
 | --- | --- |
 | `GET /teachers` | The learner's teachers, each with a line about its running program (`level`, `topicsDone`, `topicsTotal`). |
-| `POST /teachers` | `{language, translationLanguage}`. Adds a teacher; a language that has one hands it back with its own pair. |
+| `POST /teachers` | `{language, translationLanguage}`. Adds a teacher; a language that has one hands it back with its own pair. Both values are distinct valid BCP 47 tags. The frontend offers English (`en`), Spanish (`es`), Irish (`ga`) and Polish (`pl`) for new study profiles; the API still accepts other valid pairs so existing profiles and clients continue to work. |
 | `DELETE /teachers/:id` | Removes a teacher. Its running program is closed into the history, not thrown away. |
 | `POST /tests` | Without `purpose`, opens a legacy placement test (`{language, translationLanguage, level?}`; `level` starts above A1 and is accepted only as the rung after a confirmed final test). The first batch is written by the agent before the test exists, so without a reachable agent it fails and leaves nothing open. |
 | `POST /final-tests` | Opens the final test of the running program's level. |
@@ -347,6 +347,12 @@ the current set.
 For a language pair that has a library (English and Spanish for Russian speakers, A1 to B2)
 the program is planned from it: the agent only picks topics, and each topic
 carries the library's own rule, words and goal.
+
+Irish and Polish do not yet have a curated rule library or grammar Quick bank.
+Their existing AI-generated placement test and program require a connected AI
+provider; the learner can save a profile first. A self-reported starting point is
+not an assessment result. Availability of speech and image reading varies by
+provider and language; Irish is not in the current server OCR language list.
 
 ### Quick Screening (session only)
 

@@ -1123,7 +1123,9 @@
     "startOption": {
       "assess": {
         "title": "Take an adaptive assessment",
-        "text": "Answer a short set of questions to estimate your level. You can come back later."
+        "text": "Answer a short set of questions to estimate your level. You can come back later.",
+        "aiTitle": "Take an AI placement test",
+        "aiText": "Quick assessment is not available for this language. An AI provider creates the placement test."
       },
       "manual": {
         "title": "Choose an approximate level",
@@ -1138,6 +1140,7 @@
     "selfReported": "This is a self-reported level.",
     "startValue": {
       "assess": "Adaptive assessment",
+      "assessAi": "AI placement test",
       "manual": "{level} (self-reported)",
       "scratch": "From scratch"
     },
@@ -1188,7 +1191,9 @@
       "assessReady": {
         "title": "Ready for the assessment",
         "text": "The adaptive assessment will estimate your starting level.",
-        "note": "You can pause and return to the assessment later."
+        "note": "You can pause and return to the assessment later.",
+        "aiText": "An AI provider will create a placement test to estimate your starting level.",
+        "aiNote": "Quick assessment is not available for this language."
       },
       "resume": {
         "title": "Resume your assessment",
