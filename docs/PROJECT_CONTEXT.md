@@ -10,11 +10,11 @@ The V1 loop was previously smoke-tested in production. Quick Screening, migratio
 its [CI and deploy run](https://github.com/kstartfd/budget_me/actions/runs/46157476141)
 succeeded; its status and Learning deploy job were independently confirmed on
 2026-12-04. The P3-17/P1 and assessment compatibility revision `36129d1` also passed
-[CI and Learning deployment](https://github.com/kstartfd/budget_me/actions/runs/47206074588):
-the public health-check and Assessments page returned 200, and the assessment
-capabilities API returned 401 without a session. No signed-in production journey
-was tested. The vocabulary foundation has no public route and remains unavailable
-to users ([status](learning/IMPLEMENTATION_STATUS.md)).
+[CI and Learning deployment](https://github.com/kstartfd/budget_me/actions/runs/47206074588).
+The four-language revision `ff296d5` passed [CI and deployment](https://github.com/kstartfd/budget_me/actions/runs/47301097328);
+the public health-check and language setup page returned 200. No signed-in
+production journey was tested. The vocabulary foundation has no public route and
+remains unavailable to users ([status](learning/IMPLEMENTATION_STATUS.md)).
 
 **Assessment scope update, 2026-11-26:** the target product has Quick
 (grammar/vocabulary/reading), Full (independent, resumable skill sections) and

@@ -5,7 +5,7 @@ Statuses: `NOT_STARTED` · `IN_PROGRESS` · `BLOCKED` · `IMPLEMENTED` · `VERIF
 `VERIFIED` requires a row in section 3 (date, commit, command, result) — see
 `TESTING_STRATEGY.md` section 7. Plan and acceptance criteria: `IMPLEMENTATION_PLAN.md`.
 
-Last updated: **2026-12-04** · production application commit `36129d1` · next: **review and extend lexical content, decide client gating and complete the vocabulary workflow**
+Last updated: **2026-12-04** · production application commit `ff296d5` · next: **review and extend lexical content, decide client gating and complete the vocabulary workflow**
 
 ## 1. Phase overview
 
@@ -284,6 +284,7 @@ Every `VERIFIED` status points here. Add rows; never edit old ones.
 | V-022 | 2026-12-04 | `094e29d` + P3-17/P1 changes before push | Production pre-push CI gates | In a `golang:1.25` container with Tesseract and fresh isolated PostgreSQL 16 app/account databases: `go run ./cmd/migrate up`, `go vet ./...`, `go test -count=1 ./...` in `apps/learning/backend`; `go vet ./...`, `go test -count=1 ./...` in `libs/account` with a separate fresh DB pair. In `apps/learning/frontend`: `pnpm lint`, `pnpm typecheck`, `PATH=/private/tmp/node-v22.15.0-darwin-arm64/bin:$PATH NODE_OPTIONS=--max-old-space-size=768 NEXT_TELEMETRY_DISABLED=1 /private/tmp/node-v22.15.0-darwin-arm64/bin/node node_modules/next/dist/bin/next build --webpack`; `git diff --check`. | Passed. Forward migrations reached 0040; backend, migration/old-writer tests, account tests, frontend lint, types and production build passed. No 0037 Down was run. GitHub API confirmed the previous `094e29d` CI and Learning deploy succeeded; no subsequent Actions rollback was found. P3-17 vocabulary remains internal and unavailable; this local gate does not assert that the new revision has deployed. |
 | V-023 | 2026-12-04 | `36129d1` | Production deployment smoke | [GitHub Actions run 47206074588](https://github.com/kstartfd/budget_me/actions/runs/47206074588); `curl https://learning.budgetme.xyz/healthz`; `curl https://learning.budgetme.xyz/learning/assessment`; unauthenticated `curl 'https://learning.budgetme.xyz/api/v1/learning/path/assessments/capabilities?language=en'`. | CI account/backend/frontend, image build and Learning deploy all succeeded; Budget deploy skipped. Health returned `200` with `status:ok`, the Assessments page `200`, and unauthenticated capabilities `401`. No signed-in production assessment was tested. The deployment succeeded with migration 0040 included; vocabulary is not advertised and P3-17 remains **IN_PROGRESS**. |
 | V-024 | 2026-12-04 | `e84a22b` + four-language changes | Four study languages and existing profile regression | Frontend `pnpm lint`, `pnpm typecheck`, Node 22 `next build --webpack`; `E2E_FRONTEND_PORT=3320 E2E_BACKEND_URL=http://127.0.0.1:9 E2E_CHROMIUM_PATH='/Applications/Brave Browser.app/Contents/MacOS/Brave Browser' E2E_SCREENSHOT_DIR=/private/tmp /private/tmp/node-v22.15.0-darwin-arm64/bin/node node_modules/@playwright/test/cli.js test e2e/learning.onboarding.anon.spec.ts e2e/learning.overview.anon.spec.ts e2e/learning.assessment-compat.anon.spec.ts --project=chromium-anon --reporter=line`; repeat the two selection cases with `--grep 'only four study languages'` for mobile scroll/save. In a `golang:1.25` container with Tesseract and fresh isolated PostgreSQL 16 app/account DB pairs: `go run ./cmd/migrate up`, `go vet ./...`, `go test -count=1 ./...` in the backend; `go vet ./...`, `go test -count=1 ./...` in `libs/account`. DESIGNER's Vite build and `verify:languages`, `verify:states`, `verify:assessment`, `verify:first-session`, `verify:unsupported` checks are described in [design QA](../../apps/learning/frontend/design-qa.md#four-study-languages--2026-12-04). | Passed: **60 browser tests and 2 focused scroll/save checks**, frontend lint/typecheck/build, backend and account gates. The tests cover the four choices, broad native languages, existing profiles, Irish/Polish profile creation, correct AI prompt language, no-AI saving and unchanged English/Spanish Quick capability. The test database was migrated up to 0040; no 0037 Down was run. No real AI provider, Irish/Polish content review, speech or actual Telegram client was tested. |
+| V-025 | 2026-12-04 | `ff296d5` | Four-language production deployment smoke | [GitHub Actions run 47301097328](https://github.com/kstartfd/budget_me/actions/runs/47301097328); `curl https://learning.budgetme.xyz/healthz`; `curl https://learning.budgetme.xyz/learning/start`. | CI account/backend/frontend, image build and Learning deploy succeeded; Budget deploy skipped. Health returned `200` with `status:ok`, and language setup returned `200`. No signed-in production journey or real AI-generated Irish/Polish content was tested. |
 
 For V-015, `go` was `/snap/go/current/bin/go` and `pnpm` was
 `/home/bist/.local/share/pnpm/bin/pnpm`; database and session values pointed only to
@@ -316,6 +317,13 @@ their historical local runs, not the later deployments.
 | R-07 | Closed frontend enums block new values in domains beyond the assessment slice; deployed older assessment clients still require server-side rollout protection | 2026-11-25 |
 
 ## 5. Session log (newest first)
+
+### 2026-12-04 — four-language production deployment
+
+- Committed the four-language selection as `ff296d5`; CI and the Learning
+  blue-green deploy succeeded, and unauthenticated production smoke passed (V-025).
+- An authenticated learner journey and real Irish/Polish AI output remain to be
+  checked with the learner's own provider. No vocabulary Quick was enabled.
 
 ### 2026-12-04 — four study languages
 
